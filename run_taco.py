@@ -14,10 +14,12 @@ Uso (desde la raiz):
       --frames 10 65 --label 4 --strengths 0.6 0.9 --guidances 7.5 --steps 30
 """
 import argparse
+import os
 import subprocess
 
-DA3 = r"C:\Users\Luis\miniconda3\envs\da3\python.exe"
-TFM = r"C:\Users\Luis\miniconda3\envs\tfm\python.exe"
+# rutas de los interpretes conda (sobreescribibles por variable de entorno)
+DA3 = os.environ.get("TACO_PY_DA3", r"C:\Users\Luis\miniconda3\envs\da3\python.exe")
+TFM = os.environ.get("TACO_PY_TFM", r"C:\Users\Luis\miniconda3\envs\tfm\python.exe")
 
 
 def run(py, script, *args):
@@ -30,21 +32,32 @@ def run(py, script, *args):
 
 
 def main(a):
+    # Fases B/C por frame; si una falla se ABORTA ese frame (las siguientes dependen de ella).
+    done = []
     for frame in a.frames:
         print(f"\n################ {a.acc} / {a.seq} / {a.obj}  frame={frame} ################", flush=True)
-        run(DA3, "load_mask_taco.py", "--acc", a.acc, "--seq", a.seq, "--cam", a.cam,
-            "--frame", frame, "--label", a.label, "--obj", a.obj)
-        run(DA3, "project_mesh_taco.py", "--acc", a.acc, "--seq", a.seq, "--cam", a.cam,
-            "--frame", frame, "--label", a.label, "--obj", a.obj)
+        if run(DA3, "load_mask_taco.py", "--acc", a.acc, "--seq", a.seq, "--cam", a.cam,
+               "--frame", frame, "--label", a.label, "--obj", a.obj) != 0:
+            print(f"[ABORT frame {frame}] fallo load_mask", flush=True); continue
+        if run(DA3, "project_mesh_taco.py", "--acc", a.acc, "--seq", a.seq, "--cam", a.cam,
+               "--frame", frame, "--label", a.label, "--obj", a.obj) != 0:
+            print(f"[ABORT frame {frame}] fallo project_mesh", flush=True); continue
         dense = ["--acc", a.acc, "--seq", a.seq, "--cam", a.cam, "--frame", frame,
                  "--obj", a.obj, "--setups", *a.setups, "--exo-source", a.exo_source]
         if a.export_glb:
             dense.append("--export-glb")
-        run(DA3, "denseDA3_taco.py", *dense)
+        if run(DA3, "denseDA3_taco.py", *dense) != 0:
+            print(f"[ABORT frame {frame}] fallo denseDA3", flush=True); continue
+        done.append(frame)
+
+    # FASE D una sola vez con TODOS los frames -> SDXL se carga 1 vez (no 1 por frame).
+    if done:
         run(TFM, "visualization/compare_taco.py", "--seq", a.seq, "--cam", a.cam,
-            "--obj", a.obj, "--frames", frame, "--setups", *a.setups,
+            "--obj", a.obj, "--frames", *done, "--setups", *a.setups,
             "--strengths", *a.strengths, "--guidances", *a.guidances,
             "--steps", a.steps, "--outdir", a.outdir)
+    else:
+        print("[WARN] ningun frame completo las fases B/C; no se lanza inpainting", flush=True)
     print("\nDONE", flush=True)
 
 

@@ -1,0 +1,9 @@
+# salidas regenerables del pipeline (imagenes, GLBs, resultados de inpainting)
+taco_out/
+
+# python
+__pycache__/
+*.pyc
+
+# editores
+.vscode/

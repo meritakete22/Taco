@@ -25,7 +25,8 @@ logging.basicConfig(format="[%(asctime)s] %(levelname)s — %(message)s", level=
 log = logging.getLogger(__name__)
 
 TACO_OUT = Path(__file__).parent / 'taco_out'
-RESULTS_DIR = Path(__file__).parent / 'taco_out' / 'results'
+# el standalone escribe aparte de compare_taco (que usa results/) para no mezclar layouts
+RESULTS_DIR = Path(__file__).parent / 'taco_out' / 'results_single'
 
 
 def aplicar_mascara(imagen_rgb, mascara_l):
@@ -91,8 +92,11 @@ def ejecutar_inpainting(pipeline, img_path, mask_path, cond_path, out_dir, tag_b
         canvas = canvas.resize((nw, nh), Image.LANCZOS)
         mask_proc = imagen_mascara.resize((nw, nh), Image.NEAREST)
 
+    # la mascara de atencion del IP-Adapter debe tener el MISMO aspecto que el lienzo que se
+    # genera (si se fija a 1024x1024 con lienzo 16:9, la region de atencion queda achatada)
+    pw, ph = canvas.size
     processor = IPAdapterMaskProcessor()
-    ip_adapter_masks = processor.preprocess([mask_proc], height=1024, width=1024)
+    ip_adapter_masks = processor.preprocess([mask_proc], height=ph, width=pw)
 
     generator = torch.Generator(device=device).manual_seed(seed)
     log.info("seed=%d guidance=%.1f strength=%.2f steps=%d prior=%s", seed, guidance, strength, steps, bool(prior_path))
@@ -134,11 +138,14 @@ if __name__ == "__main__":
     ap.add_argument("--setup", choices=["da3", "mesh"], default="da3",
                     help="prior/mascara a usar (da3=mascara DA3, mesh=mascara malla)")
     ap.add_argument("--use-prior", action="store_true")
-    ap.add_argument("--strength", type=float, default=0.99)
+    ap.add_argument("--strength", type=float, default=0.75,
+                    help="<1 deja ver el prior (0.75 def.); ~0.99 regenera desde ruido")
     ap.add_argument("--guidance", type=float, default=7.5)
     ap.add_argument("--scale", type=float, default=0.9)
     ap.add_argument("--seed", type=int, default=1024)
     ap.add_argument("--steps", type=int, default=60)
+    ap.add_argument("--size", type=int, default=1024,
+                    help="lado largo al que corre SDXL (resultado vuelve a nativo); nativo=lentisimo")
     a = ap.parse_args()
 
     d = TACO_OUT / a.seq / str(a.frame)
@@ -159,5 +166,5 @@ if __name__ == "__main__":
     pipeline = cargar_pipeline(ip_adapter_scale=a.scale)
     ejecutar_inpainting(pipeline, img_path, mask_path, cond_path, out_dir, tag_base,
                         prior_path=prior_path, strength=a.strength, guidance=a.guidance,
-                        seed=a.seed, steps=a.steps)
+                        seed=a.seed, steps=a.steps, out_size=a.size)
     print("end")

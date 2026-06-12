@@ -4,7 +4,7 @@ Valida la mascara proyectada de la malla (project_mesh) comparandola con una seg
 INDEPENDIENTE de SAM3 sobre el RGB ego: prompt 'box' (bbox de la proyeccion, mide extension) y
 'text' (concepto, p.ej. "bowl"). IoU alto = la proyeccion ego cae sobre el objeto real.
 
-In:  ego_<frame>_<obj>_meshmask.png (de project_mesh/batch_mesh) + RGB ego.
+In:  ego_<frame>_<obj>_mask.png (mascara malla canonica, de project_mesh/batch_mesh) + RGB ego.
 Out: ego_<frame>_<obj>_sam_sanity.png + sam_sanity_<obj>_f<a>-<b>.json.
 Uso (tfm): python validation/sanity_sam_ego.py --start 10 --step 5 --count 10 --text bowl
 """
@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) 
 import taco_io
 from project_mesh_taco import draw_label, OUT
 
-SAM3_DIR = r"C:\Users\Luis\Documents\TFM\Sam3"
+SAM3_DIR = os.environ.get("SAM3_DIR", r"C:\Users\Luis\Documents\TFM\Sam3")
 
 
 def iou(a, b):
@@ -79,7 +79,7 @@ def main(acc, seq, cam, obj, frames, text, base=taco_io.BASE_DEFAULT):
     results = []
     for fr in frames:
         out_dir = os.path.join(OUT, seq, str(fr))
-        mpng = os.path.join(out_dir, f"ego_{fr}_{obj}_meshmask.png")
+        mpng = os.path.join(out_dir, f"ego_{fr}_{obj}_mask.png")
         if not os.path.exists(mpng):
             print(f"[frame {fr}] FALTA {mpng} -> ejecuta project_mesh_taco antes. Salto.")
             continue

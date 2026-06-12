@@ -26,7 +26,7 @@ from depth_anything_3.api import DepthAnything3
 import taco_io
 
 OUT_ROOT = "taco_out"
-DA3_MODEL = "C:/Users/Luis/Documents/TFM/depth-anything-3/DA3NESTED-GANT-LARGE"
+DA3_MODEL = os.environ.get("DA3_MODEL", "C:/Users/Luis/Documents/TFM/depth-anything-3/DA3NESTED-GANT-LARGE")
 DA3_PROCESS_RES = 504
 EXO_I, EGO_I = 0, 1
 
@@ -34,13 +34,6 @@ EXO_I, EGO_I = 0, 1
 # --------------------------------------------------------------------------- #
 # Auxiliares geometricos
 # --------------------------------------------------------------------------- #
-def to_4x4(E):
-    E = np.asarray(E, dtype=np.float64)
-    if E.shape == (4, 4):
-        return E
-    M = np.eye(4); M[:3, :4] = E; return M
-
-
 def rt_to_4x4(R, t):
     M = np.eye(4); M[:3, :3] = R; M[:3, 3] = np.asarray(t).reshape(3); return M
 
@@ -67,13 +60,6 @@ def pad_mask_to_square(mask, meta):
 def unpad(img_sq, meta):
     top, left, h, w, s = meta
     return img_sq[top:top + h, left:left + w]
-
-
-def scale_K(K_proc, proc_hw, s):
-    ph, pw = proc_hw
-    K = np.asarray(K_proc, dtype=np.float64).copy()
-    K[0, :] *= s / float(pw); K[1, :] *= s / float(ph)
-    return K
 
 
 def lift_and_project(depth_src_sq, K_src, E_src, K_dst, E_dst, src_idx):
@@ -163,23 +149,6 @@ def build_gather(ego_sq, exo_sq, depth_ego_sq, mask_sq, cams):
     return mask_sq.astype(np.uint8), prior, void_sq, cov
 
 
-def resolve_setup(tag):
-    """Traduce un tag de setup a su configuracion (metodo de mascara, camaras, intrinsecos).
-
-    Dos metodos canonicos, ambos con camaras GT + escala anclada (ver docstring del modulo):
-        'da3'  -> splat:  objeto exo levantado con el 3D de DA3 y proyectado a la ego.
-        'mesh' -> gather: mascara de la malla + muestreo denso ego->exo.
-
-    Args:
-        tag (str): 'da3' o 'mesh' (cualquier tag con 'mesh' usa el metodo gather).
-
-    Returns:
-        dict(mesh: bool, cams: str, k: bool).
-    """
-    mesh = "mesh" in tag
-    return dict(mesh=mesh, cams="gt", k=False)
-
-
 # --------------------------------------------------------------------------- #
 # Main
 # --------------------------------------------------------------------------- #
@@ -227,77 +196,51 @@ def main(acc, seq, cam, frame, obj, setups, export_glb=False, glb_max_points=400
     z_obj_exo_gt = float((E_exo_gt[:3, :3] @ obj_center_world + E_exo_gt[:3, 3])[2])
     z_obj_ego_gt = float((E_ego_gt[:3, :3] @ obj_center_world + E_ego_gt[:3, 3])[2])
 
-    # --- DA3: inferencia con / sin intrinsecos segun lo que pidan los setups ---
+    # --- DA3: UNA inferencia multivista [exo(t), ego(t)] (sin intrinsecos: DA3 auto-registra;
+    #     pasar los GT es irrelevante, verificado ~0% de diferencia en el prior) ---
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = DepthAnything3.from_pretrained(DA3_MODEL).to(device=device)
-    cfgs = {t: resolve_setup(t) for t in setups}
-    need_k = any(c["k"] for c in cfgs.values())
-    need_nok = any(not c["k"] for c in cfgs.values())
-    preds = {}
+    kw = {}
+    if export_glb:
+        gdir = os.path.join(out_dir, "da3glb")
+        kw.update(export_dir=gdir, export_format="glb", num_max_points=glb_max_points,
+                  export_kwargs={"glb": {"filter_black_bg": True}})
+    pr = model.inference([exo_sq, ego_sq], process_res=DA3_PROCESS_RES, **kw)
+    if export_glb:
+        src = os.path.join(gdir, "scene.glb")
+        if os.path.exists(src):
+            shutil.copyfile(src, os.path.join(out_dir, f"ego_{frame}_{obj}_da3.glb"))
 
-    def run_da3(pass_k, do_glb):
-        kw = {}
-        if pass_k:
-            kw["intrinsics"] = np.stack([K_exo_gt_pad, K_ego_gt_pad]).astype(np.float64)
-        if do_glb:
-            gdir = os.path.join(out_dir, "da3glb")
-            kw.update(export_dir=gdir, export_format="glb", num_max_points=glb_max_points,
-                      export_kwargs={"glb": {"filter_black_bg": True}})
-        pr = model.inference([exo_sq, ego_sq], process_res=DA3_PROCESS_RES, **kw)
-        if do_glb:
-            src = os.path.join(gdir, "scene.glb")
-            if os.path.exists(src):
-                shutil.copyfile(src, os.path.join(out_dir, f"ego_{frame}_{obj}_da3.glb"))
-        return pr
-
-    if need_nok:
-        preds[False] = run_da3(False, export_glb)
-    if need_k:
-        preds[True] = run_da3(True, export_glb and not need_nok)
-
-    def depths(pr):
-        de = cv2.resize(np.asarray(pr.depth[EXO_I], np.float64), (s_exo, s_exo), cv2.INTER_LINEAR)
-        dg = cv2.resize(np.asarray(pr.depth[EGO_I], np.float64), (s_ego, s_ego), cv2.INTER_LINEAR)
-        return de, dg
+    # depth a los cuadrados letterbox + camaras GT (las mismas para ambos setups)
+    d_exo = cv2.resize(np.asarray(pr.depth[EXO_I], np.float64), (s_exo, s_exo),
+                       interpolation=cv2.INTER_LINEAR)
+    d_ego = cv2.resize(np.asarray(pr.depth[EGO_I], np.float64), (s_ego, s_ego),
+                       interpolation=cv2.INTER_LINEAR)
+    cams = dict(K_exo=K_exo_gt_pad, E_exo=E_exo_gt, K_ego=K_ego_gt_pad, E_ego=E_ego_gt)
 
     # --- mascara mesh (si algun setup la usa) ---
     mesh_mask_sq = None
-    if any(c["mesh"] for c in cfgs.values()):
+    if any("mesh" in t for t in setups):
         mesh_path = os.path.join(out_dir, f"ego_{frame}_{obj}_mask.png")
         if not os.path.exists(mesh_path):
-            raise FileNotFoundError(f"falta {mesh_path} -> ejecuta project_mesh_taco.py para usar mesh_*")
+            raise FileNotFoundError(f"falta {mesh_path} -> ejecuta project_mesh_taco.py para usar 'mesh'")
         # la malla del objeto hueco rasteriza moteada -> solidificar a blob homogeneo
         mesh_mask_sq = solidify_mask(
             pad_mask_to_square(np.array(Image.open(mesh_path).convert("L")), ego_meta), close_k)
 
     for tag in setups:
-        c = cfgs[tag]
-        pr = preds[c["k"]]
-        d_exo, d_ego = depths(pr)
-        if c["cams"] == "da3":
-            cams = dict(K_exo=scale_K(pr.intrinsics[EXO_I], pr.depth[EXO_I].shape, s_exo),
-                        E_exo=to_4x4(pr.extrinsics[EXO_I]),
-                        K_ego=scale_K(pr.intrinsics[EGO_I], pr.depth[EGO_I].shape, s_ego),
-                        E_ego=to_4x4(pr.extrinsics[EGO_I]))
+        if "mesh" in tag:
+            # gather: ancla la depth EGO a metros con la z GT y muestrea color exo
+            dd = d_ego[mesh_mask_sq > 0]; dd = dd[np.isfinite(dd) & (dd > 0)]
+            sc = z_obj_ego_gt / float(np.median(dd)) if dd.size else 1.0
+            print(f"[denseDA3-{tag}] z_obj_ego_GT={z_obj_ego_gt:.4f} scale={sc:.4f}")
+            mask_sq, prior_sq, void_sq, cov = build_gather(ego_sq, exo_sq, d_ego * sc, mesh_mask_sq, cams)
         else:
-            cams = dict(K_exo=K_exo_gt_pad, E_exo=E_exo_gt, K_ego=K_ego_gt_pad, E_ego=E_ego_gt)
-
-        if c["mesh"]:
-            d_ego_use = d_ego
-            if c["cams"] == "gt":
-                dd = d_ego[mesh_mask_sq > 0]; dd = dd[np.isfinite(dd) & (dd > 0)]
-                sc = z_obj_ego_gt / float(np.median(dd)) if dd.size else 1.0
-                d_ego_use = d_ego * sc
-                print(f"[denseDA3-{tag}] z_obj_ego_GT={z_obj_ego_gt:.4f} scale={sc:.4f}")
-            mask_sq, prior_sq, void_sq, cov = build_gather(ego_sq, exo_sq, d_ego_use, mesh_mask_sq, cams)
-        else:
-            d_exo_use = d_exo
-            if c["cams"] == "gt":
-                dd = d_exo[exo_mask_sq > 0]; dd = dd[np.isfinite(dd) & (dd > 0)]
-                sc = z_obj_exo_gt / float(np.median(dd)) if dd.size else 1.0
-                d_exo_use = d_exo * sc
-                print(f"[denseDA3-{tag}] z_obj_exo_GT={z_obj_exo_gt:.4f} scale={sc:.4f}")
-            mask_sq, prior_sq, void_sq, cov = build_splat(ego_sq, exo_sq, d_exo_use, exo_mask_sq, cams, close_k)
+            # splat: ancla la depth EXO a metros con la z GT y proyecta el objeto a la ego
+            dd = d_exo[exo_mask_sq > 0]; dd = dd[np.isfinite(dd) & (dd > 0)]
+            sc = z_obj_exo_gt / float(np.median(dd)) if dd.size else 1.0
+            print(f"[denseDA3-{tag}] z_obj_exo_GT={z_obj_exo_gt:.4f} scale={sc:.4f}")
+            mask_sq, prior_sq, void_sq, cov = build_splat(ego_sq, exo_sq, d_exo * sc, exo_mask_sq, cams, close_k)
 
         print(f"[denseDA3-{tag}] cobertura={cov:.1f}%  mask_px={(mask_sq>0).sum()}")
 

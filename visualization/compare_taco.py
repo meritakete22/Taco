@@ -116,7 +116,15 @@ def main(a):
         ego_path = d / f"ego_{frame}.png"
         cond_path = d / f"exo_{a.cam}_{frame}_{a.obj}_cond.png"
         frame_dir = results_root / a.seq / f"frame_{frame}"
+        # bbox del overview = UNION de las mascaras de todos los setups disponibles
+        # (con la de un solo setup el recorte podia cortar el objeto del otro)
         bbox = None
+        for m in a.setups:
+            mp = d / f"ego_{frame}_{a.obj}_{m}_mask.png"
+            if mp.exists():
+                b = object_bbox(mp)
+                bbox = b if bbox is None else (min(bbox[0], b[0]), max(bbox[1], b[1]),
+                                               min(bbox[2], b[2]), max(bbox[3], b[3]), b[4], b[5])
 
         def file_for(mode, variant, tag, g, s, _fr=frame):
             # el nombre lo distingue el sufijo tag (_withprior/_negro), no el nombre de variante
@@ -131,8 +139,6 @@ def main(a):
             if miss:
                 print(f"[frame {frame}/{mode}] FALTAN {miss} -> salto (corre denseDA3_taco.py)")
                 continue
-            if bbox is None:
-                bbox = object_bbox(mask_path)
             out_dir = frame_dir / mode
             out_dir.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(mask_path, out_dir / f"{mode}_mask.png")

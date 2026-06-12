@@ -15,7 +15,7 @@ Taco/
   # --- pipeline (raíz) ---
   taco_io.py                     # utilidades compartidas (rutas, calibración, I/O)
   extract_frames_taco.py         # FASE A: extraer frames exo + ego
-  load_mask_taco.py              # FASE B: máscara exo (labelmap) + recorte cond (llama a FASE A)
+  load_mask_taco.py              # FASE B: máscara exo del labelmap (llama a FASE A; el cond lo hace denseDA3)
   project_mesh_taco.py           # FASE C1: máscara ego por proyección de la malla 3D + pose
   denseDA3_taco.py               # FASE C: máscara+prior exo→ego de DA3 (setups da3/mesh) ★
   AutoInpainting_taco.py         # FASE D: SDXL inpainting + IP-Adapter Plus

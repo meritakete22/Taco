@@ -9,7 +9,7 @@ import json
 import numpy as np
 import cv2
 
-BASE_DEFAULT = r'C:\Users\Luis\Documents\TFM\Data\TacoDataset'
+BASE_DEFAULT = os.environ.get('TACO_DATASET', r'C:\Users\Luis\Documents\TFM\Data\TacoDataset')
 MASK_STRIDE = 5
 
 
@@ -46,20 +46,6 @@ def load_ego_calib(acc, seq, base=BASE_DEFAULT):
     return K, ext
 
 
-def undistort_maps(K, dist, size, alpha=0.0):
-    """new_K + maps para des-distorsionar (modelo OpenCV estandar, 5 coef).
-    alpha=0 -> sin bordes negros. size=(w,h)."""
-    w, h = size
-    new_K, _ = cv2.getOptimalNewCameraMatrix(K, dist, (w, h), alpha)
-    map1, map2 = cv2.initUndistortRectifyMap(K, dist, None, new_K, (w, h), cv2.CV_16SC2)
-    return new_K, (map1, map2)
-
-
-def apply_maps(img, maps, nearest=False):
-    interp = cv2.INTER_NEAREST if nearest else cv2.INTER_LINEAR
-    return cv2.remap(img, maps[0], maps[1], interp, borderMode=cv2.BORDER_CONSTANT)
-
-
 def read_frame(video_path, frame_idx, rgb=True):
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
@@ -80,10 +66,6 @@ def frame_to_maskidx(frame_idx):
     return frame_idx // MASK_STRIDE
 
 
-def maskidx_to_frame(mask_idx):
-    return mask_idx * MASK_STRIDE
-
-
 def load_exo_mask_label(acc, seq, cam, mask_idx, label, target_size=None, base=BASE_DEFAULT):
     """Carga el labelmap de la mascara exo y devuelve binaria (uint8 0/255) del 'label'.
     Si target_size=(w,h), reescala (NEAREST) al tamanyo de la imagen RAW exo."""
@@ -93,18 +75,3 @@ def load_exo_mask_label(acc, seq, cam, mask_idx, label, target_size=None, base=B
     if target_size is not None:
         binm = cv2.resize(binm, target_size, interpolation=cv2.INTER_NEAREST)
     return binm
-
-
-# --- geometria world<->cam ---
-def exo_T_world_cam(calib):
-    """4x4 world->cam del exo (R|T)."""
-    T = np.eye(4)
-    T[:3, :3] = calib['R']
-    T[:3, 3] = calib['T']
-    return T
-
-
-def cam_center_world(T_world_cam):
-    R = T_world_cam[:3, :3]
-    t = T_world_cam[:3, 3]
-    return -R.T @ t

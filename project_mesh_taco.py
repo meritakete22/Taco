@@ -5,7 +5,8 @@ como union de TRIANGULOS (fillPoly). En exo se compara con la mascara GT (IoU = 
 la geometria malla+pose+calib); en ego da la mascara densa del objeto, que TACO no trae anotada.
 
 In:  malla .obj (cm) + pose object->world + calibracion exo/ego (world->cam).
-Out: exo_..._mesh_iou.png (TP/FP/FN), exo_..._meshmask.png, ego_..._mask.png (canonica) + overlay.
+Out: exo_..._mesh_iou.png (TP/FP/FN), exo_..._meshmask.png (objeto exo para denseDA3),
+     ego_..._mask.png (mascara ego CANONICA) + ego_..._meshmask_overlay.png (viz).
 Conv: pose en m, malla en cm (V/100); extrinsecos world->cam; exo RAW sin undistort.
 Uso (da3): python project_mesh_taco.py --seq <S> --frame <F> --obj <O> --label 4 --cam 21218078
 """
@@ -195,7 +196,7 @@ def main(acc, seq, cam, frame, label, obj, base=taco_io.BASE_DEFAULT):
 
     Efectos:
         guarda en taco_out/<seq>/<frame>/ las imagenes descritas en el docstring del
-        modulo (mesh_iou, meshmask exo, mascara ego canonica, meshmask legacy y overlay).
+        modulo (mesh_iou, meshmask exo, mascara ego canonica y overlay).
     """
     np.set_printoptions(precision=4, suppress=True, linewidth=200)
     out_dir = os.path.join(OUT, seq, str(frame))
@@ -250,8 +251,7 @@ def main(acc, seq, cam, frame, label, obj, base=taco_io.BASE_DEFAULT):
     ego_a = (pred_ego > 127).sum()
     print(f"[EGO] mascara ego px={ego_a}  ({100*ego_a/(He*We):.2f}% del frame)")
 
-    Image.fromarray(pred_ego).save(os.path.join(out_dir, f"ego_{frame}_{obj}_meshmask.png"))
-    # mascara canonica que consume la FASE D (AutoInpainting_taco.py)
+    # mascara ego canonica (la consumen denseDA3_taco y la FASE D)
     Image.fromarray(pred_ego).save(os.path.join(out_dir, f"ego_{frame}_{obj}_mask.png"))
     green = np.zeros_like(ego_img); green[:, :, 1] = 255
     mm = (pred_ego > 0)[..., None]

@@ -1,7 +1,10 @@
 """Analiza el dataset TACO: por cada acc, elige una seq con TODOS los artefactos necesarios
 para correr el pipeline TACO (video exo+ego, mascaras, poses, malla, calibracion)."""
-import os, json
-BASE = r'C:\Users\Luis\Documents\TFM\Data\TacoDataset'
+import os, json, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # raiz del repo
+import taco_io
+
+BASE = taco_io.BASE_DEFAULT
 CAM = '21218078'
 
 
