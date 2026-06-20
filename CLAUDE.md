@@ -40,11 +40,12 @@ Taco/
 > **máscara ego de DA3** (setup `da3`). Ambos los produce `denseDA3_taco.py`.
 > Entrada única: `run_taco.py` (cualquier acc/seq/obj/frame).
 >
-> **Nota nombres:** los dos setups se llaman **`da3`** (splat: objeto reconstruido por el 3D de DA3)
-> y **`mesh`** (gather sobre la máscara de la malla). **Ninguno es ground-truth** (antes `gt`/`mesh_gt`,
-> el `_gt` era por las cámaras GT que ambos usan). Se quitó "egoexo" de todos los nombres (scripts y
-> salidas). Validación/visualización se ejecutan **desde la raíz** (p.ej. `python visualization/prior_object_taco.py ...`);
-> llevan shim de `sys.path`.
+> **Nota setups:** ambos usan la **misma** proyección densa exo→ego (nube del objeto exo con depth
+> DA3 + cámaras GT, estilo egoexo4d); solo cambia la **máscara ego** del inpainting: **`da3`** =
+> huella de la propia proyección (solidificada), **`mesh`** = silueta de la malla 3D (project_mesh).
+> **Ninguno es ground-truth.** El gather ego→exo se eliminó (el setup `mesh` actual es el antiguo
+> `mesh_splat`). Se quitó "egoexo" de todos los nombres. Validación/visualización se ejecutan **desde
+> la raíz** (p.ej. `python visualization/prior_object_taco.py ...`); llevan shim de `sys.path`.
 
 ---
 
@@ -71,9 +72,26 @@ TacoDataset/
 **cm**. `target_024`→`024_cm.obj` (50001 vért, 99998 caras, ~20×20×10 cm). Pose `object→world`
 con traslación en **metros** y malla centrada en origen (`t_pose` = centro del objeto en mundo).
 
+### Nombre de carpeta `acc` = triplete (paper TACO, arXiv:2401.08399)
+
+El nombre de la `acc` es el **triplete de comportamiento** `(acción, herramienta, objeto_objetivo)`
+— p.ej. `(cut, knife, bowl)` = acción *cut*, tool *knife*, target *bowl*; `(brush, brush, bowl)` =
+acción *brush*, tool *brush*, target *bowl*. **Es semántico, no decorativo:** dice qué objeto es el
+*tool* y cuál el *target* (el que inpaintamos). El `seq` (`YYYYMMDD_NNN`) es solo fecha + nº de toma
+(identificador, sin información de etiquetas).
+
+### Esquema de segmentación (paper §3.2)
+
+Las máscaras 2D se renderizan de las mallas 3D de **4 entidades** (mano izq, mano der, tool, target)
+y se refinan con SAM. El labelmap tiene por tanto valores `{0=fondo, 1, 2, 3, 4}`. Mapeo de enteros
+(verificado por IoU malla→exo en seqs **bien calibradas**): **1,2 = manos, 3 = tool, 4 = target** →
+por eso `--label 4` (el objeto a inpaintar) es el default correcto. El nombre de la `acc` confirma
+*qué* objeto físico es ese target (bowl/box/pan…), pero el **número** de label lo fija el orden de
+canales del dataset, no el nombre. (El paper no tabula el entero→entidad; la numeración es empírica.)
+
 ### Secuencia validada
 
-- **acc:** `(brush, brush, bowl)`
+- **acc:** `(brush, brush, bowl)`  → (acción brush, tool brush, target bowl)
 - **seq:** `20230919_036`
 - **cam exo:** `21218078`
 - **obj:** `target_024` (label 4 en el mapa de etiquetas)
@@ -109,10 +127,10 @@ Lee frame del vídeo exo (RAW, sin undistort) y del vídeo ego. Guarda imágenes
 
 ### FASE B — `load_mask_taco.py`
 
-Carga el labelmap de máscaras exo (1024×750), extrae binaria del label del objeto, reescala ×2 (NEAREST) a la resolución exo (2048×1500). Genera recorte RGB del objeto para IP-Adapter.
+Carga el labelmap de máscaras exo (1024×750), extrae binaria del label del objeto, reescala ×2 (NEAREST) a la resolución exo (2048×1500). (El recorte RGB del objeto / cond crop para IP-Adapter lo genera la FASE C1 a partir de la silueta de la malla, no este script.)
 
 **Entradas:** `<cam>_masks.npy`, exo PNG de FASE A  
-**Salidas:** `exo_<cam>_<frame>_<obj>_mask.png`, `exo_<cam>_<frame>_<obj>_cond.png`, `overlay.png`
+**Salidas:** `exo_<cam>_<frame>_<obj>_mask.png`, `overlay.png`
 
 ### FASE C1 — `project_mesh_taco.py` (máscara ego por proyección de malla GT) ★
 
@@ -134,8 +152,10 @@ GT porque la silueta es el objeto **completo**, mientras la GT 2D excluye lo ocl
 
 **Entorno:** `da3`  
 **Salidas:** `exo_<cam>_<frame>_<obj>_mesh_iou.png` (verde=TP, rojo=FP, azul=FN),
+`exo_<cam>_<frame>_<obj>_meshmask.png` (objeto exo para C2),
+`exo_<cam>_<frame>_<obj>_cond.png` (recorte RGB del objeto para IP-Adapter, FASE D),
 `ego_<frame>_<obj>_mask.png` (**máscara canónica** que consumen C2 y FASE D),
-`ego_<frame>_<obj>_meshmask.png` (legacy), `ego_<frame>_<obj>_meshmask_overlay.png`
+`ego_<frame>_<obj>_meshmask_overlay.png`
 
 Lote: `batch_mesh_taco.py --start 10 --step 5 --count 10` → JSON `mesh_batch_<obj>_f<a>-<b>.json`.
 
@@ -371,6 +391,27 @@ depth_metric = DA3_depth * scale
 ---
 
 ## Limitaciones conocidas
+
+- **Calib EXO mal en las seqs `cut-*` (día 20231020)** (confirmado 2026-06-15 con test cruzado
+  decisivo; revierte el "es oclusión, no calib" que escribí ese mismo día por error).
+  - **Test decisivo (mismo objeto, distinto día):** la MISMA malla/objeto `target_022` proyecta a
+    exo **bien** en dust-bowl/`20231005_187`@50 (IoU **0.79**, malla sobre el bol verde real) y
+    **desplazada a la mano** en cut-bowl/`20231020_254`@10/65 (IoU **0.35**). Misma malla + misma
+    pose ⇒ el fallo es del **día 20231020**, no del objeto ni del pipeline.
+  - **El lado exo es el malo, no el ego/pose:** en **ego** la malla cae sobre el objeto real en ambos
+    días ⇒ poses object→world y calib ego correctas. La **extrínseca/world-frame exo de 20231020**
+    es inconsistente con el world de las poses. No es bug de selección de cámara (`taco_io` indexa por
+    serial) ni swap entre seqs (todas las 20231020 comparten la MISMA calib; por eso el swap no cambia
+    nada — no probaba que fuera correcta).
+  - **Por qué el IoU malla→GT NO lo detecta:** la GT 2D se renderiza de las mallas (paper §3.2) con la
+    **misma** calib exo mala → GT y nuestra proyección se desplazan IGUAL → `IoU(malla,GT)≈0.4` parece
+    "consistente" y engaña. Por eso el **cond de label 4 cae en la MANO** (la propia GT exo está
+    desplazada a la mano, aunque en ego el objeto sea el bol).
+  - **Implicación:** en cut-20231020 la máscara **ego** es correcta, pero el **cond y el muestreo de
+    color exo del prior caen en la mano** → prior NO fiable. Excluir cut-20231020 del prior; usar seqs
+    bien calibradas (brush 0.93-0.98, dust-bowl/20231005 0.79). Salvar cut requeriría re-estimar la
+    extrínseca exo (p.ej. PnP con una segmentación independiente del objeto en exo).
+    Overlays: `taco_out/20231005_187/50/...mesh_iou.png` (bien) vs `taco_out/20231020_254/65/...mesh_iou.png` (mal).
 
 - **Prior disperso:** el splatting de ~12k puntos deja huecos en el prior. La máscara se cierra con morfología (5×5) pero el interior del prior recoloreado puede tener huecos.
 - **Viewpoint mismatch:** la exo ve el objeto desde arriba/lateral, la ego lo ve de frente/desde abajo. El lifting monocular de 1 vista no puede resolver la oclusión del reverso del objeto.

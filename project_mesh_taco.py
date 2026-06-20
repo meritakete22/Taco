@@ -6,6 +6,7 @@ la geometria malla+pose+calib); en ego da la mascara densa del objeto, que TACO 
 
 In:  malla .obj (cm) + pose object->world + calibracion exo/ego (world->cam).
 Out: exo_..._mesh_iou.png (TP/FP/FN), exo_..._meshmask.png (objeto exo para denseDA3),
+     exo_..._cond.png (recorte RGB del objeto desde la mascara exo GT, para IP-Adapter),
      ego_..._mask.png (mascara ego CANONICA) + ego_..._meshmask_overlay.png (viz).
 Conv: pose en m, malla en cm (V/100); extrinsecos world->cam; exo RAW sin undistort.
 Uso (da3): python project_mesh_taco.py --seq <S> --frame <F> --obj <O> --label 4 --cam 21218078
@@ -199,7 +200,7 @@ def main(acc, seq, cam, frame, label, obj, base=taco_io.BASE_DEFAULT):
         modulo (mesh_iou, meshmask exo, mascara ego canonica y overlay).
     """
     np.set_printoptions(precision=4, suppress=True, linewidth=200)
-    out_dir = os.path.join(OUT, seq, str(frame))
+    out_dir = os.path.join(OUT, acc, seq, str(frame))   # agrupado por acc
     os.makedirs(out_dir, exist_ok=True)
 
     # ---------- malla en frame del objeto (cm -> m) ----------
@@ -242,6 +243,12 @@ def main(acc, seq, cam, frame, label, obj, base=taco_io.BASE_DEFAULT):
     draw_label(viz_exo, f"frame {frame}  IoU {iou_exo:.3f}")
     Image.fromarray(viz_exo).save(
         os.path.join(out_dir, f"exo_{cam}_{frame}_{obj}_mesh_iou.png"))
+
+    # cond crop (referencia IP-Adapter): recorte RGB de la exo a la bbox de la MASCARA EXO GT
+    ys, xs = np.where(gt_exo > 127)
+    if xs.size:
+        Image.fromarray(exo_img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]).save(
+            os.path.join(out_dir, f"exo_{cam}_{frame}_{obj}_cond.png"))
 
     # ================= EGO: misma proyeccion -> mascara ego (prior) =================
     ego_img = taco_io.read_frame(taco_io.paths(acc, seq, base)["ego_video"], frame, rgb=True)

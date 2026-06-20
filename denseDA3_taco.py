@@ -1,53 +1,87 @@
-"""FASE C — Prior ego con el 3D de DA3, por "setups" comparables (mascara malla vs DA3).
+"""FASE C — Prior ego por transferencia densa de color exo->ego con DA3 (estilo
+denseDA3ModelExtractor_masked_args.py de egoexo4d, adaptado a TACO).
 
-DA3 ve [exo(t), ego(t)] y de ahi se construyen mascara ego + prior. Dos metodos (NINGUNO es
-ground-truth; nombran COMO se reconstruye el objeto, es la comparacion central del proyecto):
-  da3  -> SPLAT: objeto exo levantado con la depth de DA3 y proyectado (forward, "a puntos") a la ego.
-  mesh -> GATHER: mascara de la malla (project_mesh, silueta solida) + relleno denso color exo.
-Ambos usan camaras GT + escala anclada a la z GT (en TACO usar las camaras de DA3 cambia ~4% y
-pasar intrinsecos a DA3 es irrelevante). Objeto exo: --exo-source mesh (silueta malla, def.) | label.
+Flujo: DA3 ve [exo(t), ego(t)] (letterbox a cuadrado) -> depth exo anclada a metros con la
+z GT del objeto -> nube densa del objeto exo (depth_2_pointcloud + mascara) -> exo->world->ego
+con las camaras GT -> proyeccion por indices (real_coord_2_index) -> recoloreo del lienzo ego.
 
-In:  exo/ego(t), calibracion GT, mascara malla (para 'mesh' y el objeto), pose del objeto.
-Out: ego_..._<setup>_{mask,prior,void,check}.png  [+ ego_..._da3.glb con --export-glb].
-Uso (da3): python denseDA3_taco.py --frame 10 --setups da3 mesh   # 'mesh' requiere project_mesh
+Dos setups (la MISMA proyeccion y color; solo cambia la MASCARA ego del inpainting):
+  da3  -> mascara = huella de la propia proyeccion, solidificada (metodo egoexo4d puro).
+  mesh -> mascara = silueta de la malla 3D (project_mesh_taco.py), "forma completa".
+
+El objeto exo sale de la silueta de la malla (--exo-source mesh, def.) o del labelmap GT (label).
+La unica validacion IoU del pipeline es la de project_mesh (malla->exo vs GT exo).
+
+Uso (env da3):
+    python denseDA3_taco.py --acc "(brush, brush, bowl)" --seq 20230919_036 --frame 50 \
+        --obj target_024 --cam 21218078 --setups da3 mesh --export-glb
 """
-from __future__ import annotations
-
 import os
 import argparse
 import shutil
 
-import cv2
 import numpy as np
+import cv2
 import torch
 from PIL import Image
 from depth_anything_3.api import DepthAnything3
 
 import taco_io
+from mesh_depth_taco import rasterize_mesh_depth, mesh_world_vertices
 
-OUT_ROOT = "taco_out"
-DA3_MODEL = os.environ.get("DA3_MODEL", "C:/Users/Luis/Documents/TFM/depth-anything-3/DA3NESTED-GANT-LARGE")
+OUT_ROOT = 'taco_out'
 DA3_PROCESS_RES = 504
-EXO_I, EGO_I = 0, 1
 
 
-# --------------------------------------------------------------------------- #
-# Auxiliares geometricos
-# --------------------------------------------------------------------------- #
+def real_coord_2_index(x, y, width, height):
+    x = np.floor(x)
+    y = np.floor(y)
+    bin_valid = np.bitwise_and(np.bitwise_and(x >= 0, x < width), np.bitwise_and(y >= 0, y < height))
+    index = coord_2_index(x[bin_valid], y[bin_valid], width)
+    return index, bin_valid
+
+
+def coord_2_index(x, y, width):
+    return y * width + x
+
+
+def index_2_coord(index, width):
+    x = index % width
+    y = index // width
+    return x, y
+
+
+def depth_2_pointcloud(img, depth_img, K_c):
+    m_rows, n_columns = depth_img.shape
+    n_pixels = m_rows * n_columns
+    depth_map_v = depth_img.reshape(n_pixels)
+    u, v = np.meshgrid(np.arange(0, n_columns), np.arange(0, m_rows))
+    x = np.vstack((u.reshape(1, n_pixels), v.reshape(1, n_pixels), np.ones((1, n_pixels))))
+    K_c_inv = np.linalg.inv(K_c)
+    X3D_dense = (K_c_inv @ x) * depth_map_v
+    colors = img.reshape((n_pixels, 3))
+    return X3D_dense, colors
+
+
 def rt_to_4x4(R, t):
-    M = np.eye(4); M[:3, :3] = R; M[:3, 3] = np.asarray(t).reshape(3); return M
+    T = np.eye(4)
+    T[:3, :3] = R
+    T[:3, 3] = np.asarray(t).reshape(3)
+    return T
 
 
 def letterbox_to_square(img, K):
-    """Rellena a cuadrado SxS (preserva aspecto) y ajusta cx,cy. -> (sq, K_pad, meta)."""
+    """Rellena a cuadrado SxS (preserva aspecto) y ajusta cx,cy en K. TACO tiene tamanos
+    distintos por camara y DA3 hace center-crop si el batch no es uniforme."""
     h, w = img.shape[:2]
     s = max(h, w)
     top, left = (s - h) // 2, (s - w) // 2
-    sq = np.zeros((s, s, 3), dtype=img.dtype)
-    sq[top:top + h, left:left + w] = img
+    square = np.zeros((s, s, 3), dtype=img.dtype)
+    square[top:top + h, left:left + w] = img
     K_pad = np.asarray(K, dtype=np.float64).copy()
-    K_pad[0, 2] += left; K_pad[1, 2] += top
-    return sq, K_pad, (top, left, h, w, s)
+    K_pad[0, 2] += left
+    K_pad[1, 2] += top
+    return square, K_pad, (top, left, h, w, s)
 
 
 def pad_mask_to_square(mask, meta):
@@ -62,25 +96,9 @@ def unpad(img_sq, meta):
     return img_sq[top:top + h, left:left + w]
 
 
-def lift_and_project(depth_src_sq, K_src, E_src, K_dst, E_dst, src_idx):
-    """Levanta src_idx (indices del cuadrado src) a 3D con su depth y proyecta a la camara dst.
-    E_* son world->cam (4x4). Devuelve (u_dst, v_dst) float."""
-    s = depth_src_sq.shape[0]
-    v = (src_idx // s).astype(np.float64)
-    u = (src_idx % s).astype(np.float64)
-    z = depth_src_sq.reshape(-1)[src_idx]
-    rays = np.linalg.inv(K_src) @ np.vstack([u, v, np.ones_like(u)])
-    Xc_h = np.vstack([rays * z, np.ones_like(z)])
-    Xd = E_dst @ (np.linalg.inv(E_src) @ Xc_h)
-    proj = K_dst @ Xd[:3]
-    proj = proj / proj[2]
-    return proj[0], proj[1]
-
-
 def solidify_mask(mask, close_k=15):
-    """Convierte una mascara dispersa/moteada (splat, o malla de objeto hueco con triangulos
-    finos) en un BLOB BLANCO SOLIDO homogeneo: cierre morfologico para unir el moteado +
-    relleno del contorno externo (rellena el interior) + descarte de motas sueltas."""
+    """Mascara dispersa/moteada -> BLOB solido: cierre morfologico + relleno del contorno
+    externo + descarte de motas pequenas."""
     m = (np.asarray(mask) > 127).astype(np.uint8) * 255
     if m.sum() == 0:
         return m
@@ -91,190 +109,215 @@ def solidify_mask(mask, close_k=15):
     if not cnts:
         return m
     amax = max(cv2.contourArea(c) for c in cnts)
-    keep = [c for c in cnts if cv2.contourArea(c) >= 0.05 * amax]  # quita motas aisladas
+    keep = [c for c in cnts if cv2.contourArea(c) >= 0.05 * amax]
     out = np.zeros_like(m)
     cv2.drawContours(out, keep, -1, 255, thickness=cv2.FILLED)
     return out
 
 
-def densify(prior_sq, mask_sq):
-    """Rellena los pinholes (negros dentro de la mascara) con cv2.inpaint."""
-    holes = ((mask_sq > 0) & (prior_sq.sum(axis=2) == 0)).astype(np.uint8)
+def densify(prior, mask):
+    """Rellena los huecos negros dentro de la mascara con cv2.inpaint."""
+    holes = ((mask > 0) & (prior.sum(axis=2) == 0)).astype(np.uint8)
     if holes.any():
-        prior_sq = cv2.inpaint(prior_sq, holes, 3, cv2.INPAINT_TELEA)
-    return prior_sq
+        prior = cv2.inpaint(prior, holes, 3, cv2.INPAINT_TELEA)
+    return prior
 
 
-# --------------------------------------------------------------------------- #
-# Construccion del prior (splat exo->ego  /  gather ego->exo)
-# --------------------------------------------------------------------------- #
-def build_splat(ego_sq, exo_sq, depth_exo_sq, exo_mask_sq, cams, close_k):
-    """MASCARA por proyeccion del objeto exo a la ego (forward). Sparse -> cierre morfologico."""
-    s_ego = ego_sq.shape[0]
-    exo_idx = np.where(exo_mask_sq.reshape(-1) > 0)[0]
-    eu, ev = lift_and_project(depth_exo_sq, cams["K_exo"], cams["E_exo"],
-                              cams["K_ego"], cams["E_ego"], exo_idx)
-    eu_i, ev_i = np.floor(eu), np.floor(ev)
-    valid = (eu_i >= 0) & (eu_i < s_ego) & (ev_i >= 0) & (ev_i < s_ego)
-    ego_flat = (ev_i[valid] * s_ego + eu_i[valid]).astype(np.int64)
-    colors = exo_sq.reshape(-1, 3)[exo_idx[valid]]
-
-    mask_sq = np.zeros(s_ego * s_ego, np.uint8)
-    mask_sq[ego_flat] = 255
-    mask_sq = solidify_mask(mask_sq.reshape(s_ego, s_ego), close_k)  # blob solido homogeneo
-    void_sq = ego_sq.copy(); void_sq[mask_sq > 0] = 0
-    prior = void_sq.copy().reshape(-1, 3); prior[ego_flat] = colors
-    prior = densify(prior.reshape(s_ego, s_ego, 3), mask_sq)
-    cov = 100.0 * int(valid.sum()) / max(exo_idx.size, 1)
-    return mask_sq, prior, void_sq, cov
-
-
-def build_gather(ego_sq, exo_sq, depth_ego_sq, mask_sq, cams):
-    """MASCARA dada (mesh, silueta solida). Prior por gather: para cada pixel ego de la mascara,
-    levanta con la depth ego, proyecta a la exo y muestrea color exo -> prior DENSO (forma completa)."""
-    s_ego, s_exo = ego_sq.shape[0], exo_sq.shape[0]
-    ego_idx = np.where(mask_sq.reshape(-1) > 0)[0]
-    xu, xv = lift_and_project(depth_ego_sq, cams["K_ego"], cams["E_ego"],
-                              cams["K_exo"], cams["E_exo"], ego_idx)
-    xu_i, xv_i = np.floor(xu), np.floor(xv)
-    valid = (xu_i >= 0) & (xu_i < s_exo) & (xv_i >= 0) & (xv_i < s_exo)
-    exo_flat = (xv_i[valid] * s_exo + xu_i[valid]).astype(np.int64)
-    colors = exo_sq.reshape(-1, 3)[exo_flat]
-
-    void_sq = ego_sq.copy(); void_sq[mask_sq > 0] = 0
-    prior = void_sq.copy().reshape(-1, 3)
-    prior[ego_idx[valid]] = colors
-    prior = densify(prior.reshape(s_ego, s_ego, 3), mask_sq)
-    cov = 100.0 * int(valid.sum()) / max(ego_idx.size, 1)
-    return mask_sq.astype(np.uint8), prior, void_sq, cov
+def parse_args():
+    parser = argparse.ArgumentParser(description='DA3 dense exo->ego color transfer (TACO)')
+    parser.add_argument('--acc', default='(brush, brush, bowl)')
+    parser.add_argument('--seq', default='20230919_036')
+    parser.add_argument('--cam', default='21218078')
+    parser.add_argument('--frame', type=int, default=10)
+    parser.add_argument('--obj', default='target_024')
+    parser.add_argument('--setups', nargs='+', default=['da3', 'mesh'],
+                        help='da3 (mascara = huella de la proyeccion) | mesh (mascara = malla) | '
+                             'meshdepth (con --depth-source mesh)')
+    parser.add_argument('--exo-source', choices=['mesh', 'label'], default='mesh',
+                        help='fuente del objeto EXO: silueta de la malla (def.) o labelmap GT')
+    parser.add_argument('--depth-source', choices=['da3', 'mesh'], default='da3',
+                        help='profundidad para levantar el prior: da3 (estimada, anclada a escala GT) '
+                             '| mesh (rasterizado de la malla, GT metrica, con oclusion rayo-punto)')
+    parser.add_argument('--occ-eps', type=float, default=0.01,
+                        help='tolerancia (m) del test de oclusion ego cuando --depth-source mesh')
+    parser.add_argument('--close-kernel', type=int, default=15)
+    parser.add_argument('--model_path',
+                        default=os.environ.get('DA3_MODEL',
+                                               'C:/Users/Luis/Documents/TFM/depth-anything-3/DA3NESTED-GANT-LARGE'),
+                        help='ruta local del modelo DA3')
+    parser.add_argument('--export-glb', action='store_true')
+    parser.add_argument('--glb-maxpoints', type=int, default=400_000)
+    return parser.parse_args()
 
 
-# --------------------------------------------------------------------------- #
-# Main
-# --------------------------------------------------------------------------- #
-def main(acc, seq, cam, frame, obj, setups, export_glb=False, glb_max_points=400_000,
-         close_k=15, exo_source="mesh", base=taco_io.BASE_DEFAULT):
-    out_dir = os.path.join(OUT_ROOT, seq, str(frame))
+if __name__ == '__main__':
+    args = parse_args()
+    np.set_printoptions(precision=4, linewidth=1024, suppress=True)
+
+    out_dir = os.path.join(OUT_ROOT, args.acc, args.seq, str(args.frame))   # agrupado por acc
     os.makedirs(out_dir, exist_ok=True)
-    p = taco_io.paths(acc, seq, base)
+    paths = taco_io.paths(args.acc, args.seq)
 
-    ego_img = taco_io.read_frame(p["ego_video"], frame, rgb=True)
-    exo_img = taco_io.read_frame(p["exo_video"](cam), frame, rgb=True)
-    # Objeto en la exo: por defecto la silueta de la MALLA proyectada (project_mesh), NO el
-    # labelmap GT (en muchas seqs el label es diminuto/la mano; la malla SI localiza el objeto).
-    #   --exo-source label -> usa el labelmap GT (exp. "que tan bueno es el GT en su mejor frame")
-    #   --exo-source mesh  -> silueta de la malla (default, robusto). solidify -> blob homogeneo.
-    if exo_source == "label":
-        exo_src_path = os.path.join(out_dir, f"exo_{cam}_{frame}_{obj}_mask.png")
-        if not os.path.exists(exo_src_path):
-            raise FileNotFoundError(f"falta {exo_src_path} -> ejecuta load_mask_taco.py antes (--exo-source label)")
-        print(f"[denseDA3] objeto EXO = LABEL GT ({os.path.basename(exo_src_path)})")
+    # ------------------------------------------------------------------ imagenes nativas
+    ego_img = taco_io.read_frame(paths['ego_video'], args.frame, rgb=True)
+    exo_img = taco_io.read_frame(paths['exo_video'](args.cam), args.frame, rgb=True)
+
+    # ------------------------------------------------------------------ objeto en la exo
+    # Por defecto la silueta de la MALLA (project_mesh); el labelmap GT suele marcar solo un
+    # fragmento diminuto del objeto (a menudo la mano).
+    if args.exo_source == 'label':
+        exo_src_path = os.path.join(out_dir, f'exo_{args.cam}_{args.frame}_{args.obj}_mask.png')
+        src_msg = 'LABEL GT'
     else:
-        exo_src_path = os.path.join(out_dir, f"exo_{cam}_{frame}_{obj}_meshmask.png")
-        if not os.path.exists(exo_src_path):
-            raise FileNotFoundError(f"falta {exo_src_path} -> ejecuta project_mesh_taco.py antes")
-        print(f"[denseDA3] objeto EXO = silueta MALLA ({os.path.basename(exo_src_path)})")
-    exo_mask = solidify_mask(np.array(Image.open(exo_src_path).convert("L")), close_k)
-    # cond crop (referencia IP-Adapter) desde la malla, no desde el label GT (evita la mano)
-    ys, xs = np.where(exo_mask > 0)
-    if xs.size:
-        y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
-        Image.fromarray(exo_img[y0:y1 + 1, x0:x1 + 1]).save(
-            os.path.join(out_dir, f"exo_{cam}_{frame}_{obj}_cond.png"))
+        exo_src_path = os.path.join(out_dir, f'exo_{args.cam}_{args.frame}_{args.obj}_meshmask.png')
+        src_msg = 'silueta MALLA'
+    if not os.path.exists(exo_src_path):
+        raise FileNotFoundError(f'falta {exo_src_path} -> ejecuta antes '
+                                f"{'load_mask' if args.exo_source == 'label' else 'project_mesh'}_taco.py")
+    print(f'objeto EXO = {src_msg} ({os.path.basename(exo_src_path)})')
+    exo_mask = solidify_mask(np.array(Image.open(exo_src_path).convert('L')), args.close_kernel)
+    # (el cond crop para IP-Adapter lo genera project_mesh_taco.py, FASE C1)
 
-    calib = taco_io.load_exo_calib(acc, seq, cam, base)
-    K_exo_gt, E_exo_gt = calib["K"], rt_to_4x4(calib["R"], calib["T"])
-    K_ego_gt, ego_ext = taco_io.load_ego_calib(acc, seq, base)
-    E_ego_gt = ego_ext[frame]
+    # ------------------------------------------------------------------ calibracion GT (world->cam)
+    calib = taco_io.load_exo_calib(args.acc, args.seq, args.cam)
+    K_exo = calib['K']
+    T_exo_abs = rt_to_4x4(calib['R'], calib['T'])
+    K_ego, ego_ext = taco_io.load_ego_calib(args.acc, args.seq)
+    T_ego_abs = ego_ext[args.frame]
 
-    exo_sq, K_exo_gt_pad, exo_meta = letterbox_to_square(exo_img, K_exo_gt)
-    ego_sq, K_ego_gt_pad, ego_meta = letterbox_to_square(ego_img, K_ego_gt)
+    # letterbox a cuadrado por camara (ajusta cx,cy)
+    exo_sq, K_exo_pad, exo_meta = letterbox_to_square(exo_img, K_exo)
+    ego_sq, K_ego_pad, ego_meta = letterbox_to_square(ego_img, K_ego)
     exo_mask_sq = pad_mask_to_square(exo_mask, exo_meta)
     s_exo, s_ego = exo_meta[4], ego_meta[4]
 
-    obj_center_world = np.load(p["obj_pose"](obj))[frame][:3, 3]
-    z_obj_exo_gt = float((E_exo_gt[:3, :3] @ obj_center_world + E_exo_gt[:3, 3])[2])
-    z_obj_ego_gt = float((E_ego_gt[:3, :3] @ obj_center_world + E_ego_gt[:3, 3])[2])
+    depth_ego_mesh = None
+    if args.depth_source == 'da3':
+        # ------------------------------------------------------------------ modelo DA3
+        device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+        model = DepthAnything3.from_pretrained(args.model_path)
+        model = model.to(device=device)
 
-    # --- DA3: UNA inferencia multivista [exo(t), ego(t)] (sin intrinsecos: DA3 auto-registra;
-    #     pasar los GT es irrelevante, verificado ~0% de diferencia en el prior) ---
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = DepthAnything3.from_pretrained(DA3_MODEL).to(device=device)
-    kw = {}
-    if export_glb:
-        gdir = os.path.join(out_dir, "da3glb")
-        kw.update(export_dir=gdir, export_format="glb", num_max_points=glb_max_points,
-                  export_kwargs={"glb": {"filter_black_bg": True}})
-    pr = model.inference([exo_sq, ego_sq], process_res=DA3_PROCESS_RES, **kw)
-    if export_glb:
-        src = os.path.join(gdir, "scene.glb")
-        if os.path.exists(src):
-            shutil.copyfile(src, os.path.join(out_dir, f"ego_{frame}_{obj}_da3.glb"))
+        # exo primero, ego al final (indices 0 y 1)
+        images_rgb = [exo_sq, ego_sq]
+        exo_idx, ego_idx = 0, 1
 
-    # depth a los cuadrados letterbox + camaras GT (las mismas para ambos setups)
-    d_exo = cv2.resize(np.asarray(pr.depth[EXO_I], np.float64), (s_exo, s_exo),
-                       interpolation=cv2.INTER_LINEAR)
-    d_ego = cv2.resize(np.asarray(pr.depth[EGO_I], np.float64), (s_ego, s_ego),
-                       interpolation=cv2.INTER_LINEAR)
-    cams = dict(K_exo=K_exo_gt_pad, E_exo=E_exo_gt, K_ego=K_ego_gt_pad, E_ego=E_ego_gt)
+        export_kw = {}
+        if args.export_glb:
+            glb_dir = os.path.join(out_dir, 'da3glb')
+            export_kw = dict(export_dir=glb_dir, export_format='glb', num_max_points=args.glb_maxpoints,
+                             export_kwargs={'glb': {'filter_black_bg': True}})
+        prediction = model.inference(images_rgb, process_res=DA3_PROCESS_RES, **export_kw)
+        if args.export_glb:
+            src = os.path.join(glb_dir, 'scene.glb')
+            if os.path.exists(src):
+                shutil.copyfile(src, os.path.join(out_dir, f'ego_{args.frame}_{args.obj}_da3.glb'))
 
-    # --- mascara mesh (si algun setup la usa) ---
-    mesh_mask_sq = None
-    if any("mesh" in t for t in setups):
-        mesh_path = os.path.join(out_dir, f"ego_{frame}_{obj}_mask.png")
+        # ---------- depth exo a escala metrica ----------
+        # DA3 da depth hasta escala; se ancla con la profundidad GT del objeto en la exo
+        # (Object_Poses es object->world; su centro se lleva a la camara con T world->cam).
+        depth_exo_rs = np.array(Image.fromarray(prediction.depth[exo_idx]).resize((s_exo, s_exo)))
+        pose_obj = np.load(paths['obj_pose'](args.obj))[args.frame]
+        z_obj_exo = float((T_exo_abs[:3, :3] @ pose_obj[:3, 3] + T_exo_abs[:3, 3])[2])
+        d = depth_exo_rs[exo_mask_sq > 0]
+        d = d[np.isfinite(d) & (d > 0)]
+        scale = z_obj_exo / float(np.median(d)) if d.size else 1.0
+        depth_exo_rs = depth_exo_rs * scale
+        print(f'z_obj_exo_GT={z_obj_exo:.4f}  scale={scale:.4f}')
+    else:
+        # ------------------------------------------------------------------ depth por rasterizado de malla
+        # GT y metrica: no necesita DA3 ni anclaje de escala. La 1a interseccion del rayo da la
+        # superficie visible -> auto-oclusion resuelta. Se rasteriza en el frame CUADRADO (K_pad).
+        V_world, F_mesh = mesh_world_vertices(args.acc, args.seq, args.frame, args.obj)
+        depth_exo_rs = rasterize_mesh_depth(V_world, F_mesh, calib['R'], calib['T'], K_exo_pad, s_exo, s_exo)
+        depth_ego_mesh = rasterize_mesh_depth(V_world, F_mesh, T_ego_abs[:3, :3], T_ego_abs[:3, 3],
+                                              K_ego_pad, s_ego, s_ego)
+        exo_mask_sq = (depth_exo_rs > 0).astype(np.uint8) * 255   # objeto EXO = superficie raycast
+        print(f'[meshdepth] exo_px={int((depth_exo_rs>0).sum())}  ego_px={int((depth_ego_mesh>0).sum())}')
+
+    # ------------------------------------------------------------------ nube densa exo -> objeto
+    X3D_dense, colors = depth_2_pointcloud(exo_sq, depth_exo_rs, K_exo_pad)
+    bin_mask_exo = exo_mask_sq.reshape(-1) > 0
+    X3D_obj = X3D_dense[:, bin_mask_exo]
+    colors_obj = colors[bin_mask_exo, :]
+
+    # ------------------------------------------------------------------ exo -> world -> ego
+    T_exo_to_ego = T_ego_abs @ np.linalg.inv(T_exo_abs)
+    X3D_obj_h = np.vstack((X3D_obj, np.ones((1, X3D_obj.shape[1]))))
+    X3D_obj_in_ego = T_exo_to_ego @ X3D_obj_h
+
+    # proyectar en la ego y construir indices
+    x_obj = K_ego_pad @ np.eye(3, 4) @ X3D_obj_in_ego
+    x_obj = x_obj / x_obj[2, :]
+    indices, bin_valid = real_coord_2_index(x_obj[0, :], x_obj[1, :], s_ego, s_ego)
+    indices = np.int32(indices)
+    colors_valid = colors_obj[bin_valid, :]
+    print(f'proyeccion exo->ego: {indices.size}/{bin_mask_exo.sum()} puntos dentro de la ego')
+
+    # ------------------------------------------------------------------ oclusion ego (rayo-punto)
+    # con depth de malla: un punto exo proyectado solo es valido si NO queda DETRAS de la
+    # superficie ego mas cercana (z_punto <= z_malla_ego en ese pixel + eps). Evita que la cara
+    # del objeto vista en exo pero oculta en ego "atraviese" la superficie ego frontal.
+    if args.depth_source == 'mesh' and depth_ego_mesh is not None:
+        z_pt = X3D_obj_in_ego[2, bin_valid]
+        d_front = depth_ego_mesh.reshape(-1)[indices]
+        visible = (d_front > 0) & (z_pt <= d_front + args.occ_eps)
+        n0 = indices.size
+        indices = indices[visible]
+        colors_valid = colors_valid[visible]
+        print(f'[oclusion ego] {indices.size}/{n0} puntos visibles (eps={args.occ_eps} m)')
+
+    # ------------------------------------------------------------------ mascaras ego por setup
+    # da3 = huella de la propia proyeccion (solidificada); mesh = silueta de la malla
+    masc = np.zeros(s_ego * s_ego)
+    masc[indices] = 1
+    mask_da3_sq = solidify_mask((masc.reshape(s_ego, s_ego) * 255).astype(np.uint8), args.close_kernel)
+
+    mask_mesh_sq = None
+    if args.depth_source == 'mesh':
+        # silueta ego = superficie raycast de la malla (no depende de project_mesh)
+        mask_mesh_sq = solidify_mask((depth_ego_mesh > 0).astype(np.uint8) * 255, args.close_kernel)
+    elif any('mesh' in s for s in args.setups):
+        mesh_path = os.path.join(out_dir, f'ego_{args.frame}_{args.obj}_mask.png')
         if not os.path.exists(mesh_path):
-            raise FileNotFoundError(f"falta {mesh_path} -> ejecuta project_mesh_taco.py para usar 'mesh'")
-        # la malla del objeto hueco rasteriza moteada -> solidificar a blob homogeneo
-        mesh_mask_sq = solidify_mask(
-            pad_mask_to_square(np.array(Image.open(mesh_path).convert("L")), ego_meta), close_k)
+            raise FileNotFoundError(f'falta {mesh_path} -> ejecuta project_mesh_taco.py antes')
+        mask_mesh_sq = solidify_mask(
+            pad_mask_to_square(np.array(Image.open(mesh_path).convert('L')), ego_meta), args.close_kernel)
 
-    for tag in setups:
-        if "mesh" in tag:
-            # gather: ancla la depth EGO a metros con la z GT y muestrea color exo
-            dd = d_ego[mesh_mask_sq > 0]; dd = dd[np.isfinite(dd) & (dd > 0)]
-            sc = z_obj_ego_gt / float(np.median(dd)) if dd.size else 1.0
-            print(f"[denseDA3-{tag}] z_obj_ego_GT={z_obj_ego_gt:.4f} scale={sc:.4f}")
-            mask_sq, prior_sq, void_sq, cov = build_gather(ego_sq, exo_sq, d_ego * sc, mesh_mask_sq, cams)
-        else:
-            # splat: ancla la depth EXO a metros con la z GT y proyecta el objeto a la ego
-            dd = d_exo[exo_mask_sq > 0]; dd = dd[np.isfinite(dd) & (dd > 0)]
-            sc = z_obj_exo_gt / float(np.median(dd)) if dd.size else 1.0
-            print(f"[denseDA3-{tag}] z_obj_exo_GT={z_obj_exo_gt:.4f} scale={sc:.4f}")
-            mask_sq, prior_sq, void_sq, cov = build_splat(ego_sq, exo_sq, d_exo * sc, exo_mask_sq, cams, close_k)
+    # ------------------------------------------------------------------ recoloreo por setup
+    colors_ego = ego_sq.reshape(-1, 3)
+    for setup in args.setups:
+        mask_sq = mask_mesh_sq if 'mesh' in setup else mask_da3_sq
+        bin_mask_ego = mask_sq.reshape(-1) > 0
 
-        print(f"[denseDA3-{tag}] cobertura={cov:.1f}%  mask_px={(mask_sq>0).sum()}")
+        out = colors_ego.copy()
+        out[bin_mask_ego] = 0                                   # void: objeto a negro
+        void_sq = out.reshape(s_ego, s_ego, 3).copy()
 
-        mask, prior, void = unpad(mask_sq, ego_meta), unpad(prior_sq, ego_meta), unpad(void_sq, ego_meta)
-        base_n = f"ego_{frame}_{obj}_{tag}"
-        Image.fromarray(mask).save(os.path.join(out_dir, f"{base_n}_mask.png"))
-        Image.fromarray(prior).save(os.path.join(out_dir, f"{base_n}_prior.png"))
-        Image.fromarray(void).save(os.path.join(out_dir, f"{base_n}_void.png"))
+        inside = bin_mask_ego[indices]                          # no pintar fuera de la mascara
+        out[indices[inside]] = colors_valid[inside]
+        prior_sq = densify(out.reshape(s_ego, s_ego, 3), mask_sq)
+        cov = 100.0 * np.unique(indices[inside]).size / max(int(bin_mask_ego.sum()), 1)
+        print(f'[{setup}] mask_px={int(bin_mask_ego.sum())}  cobertura_directa={cov:.1f}% '
+              f'(resto rellenado con inpaint)')
+
+        # guardar (recortando el pad del letterbox)
+        mask = unpad(mask_sq, ego_meta)
+        prior = unpad(prior_sq, ego_meta)
+        void = unpad(void_sq, ego_meta)
+        base_n = f'ego_{args.frame}_{args.obj}_{setup}'
+        Image.fromarray(mask).save(os.path.join(out_dir, f'{base_n}_mask.png'))
+        Image.fromarray(prior).save(os.path.join(out_dir, f'{base_n}_prior.png'))
+        Image.fromarray(void).save(os.path.join(out_dir, f'{base_n}_void.png'))
+
         check = ego_img.copy()
-        green = np.zeros_like(check); green[:, :, 1] = 255
+        green = np.zeros_like(check)
+        green[:, :, 1] = 255
         mm = (mask > 0)[..., None]
         check = np.where(mm, (0.5 * check + 0.5 * green).astype(np.uint8), check)
         cnts, _ = cv2.findContours((mask > 0).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         cv2.drawContours(check, cnts, -1, (255, 0, 0), 2)
-        Image.fromarray(check).save(os.path.join(out_dir, f"{base_n}_check.png"))
+        Image.fromarray(check).save(os.path.join(out_dir, f'{base_n}_check.png'))
 
-    print(f"[denseDA3] guardado en {out_dir}  setups={setups}")
-
-
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Prior ego por setups (mascara malla vs DA3)")
-    ap.add_argument("--acc", default="(brush, brush, bowl)")
-    ap.add_argument("--seq", default="20230919_036")
-    ap.add_argument("--cam", default="21218078")
-    ap.add_argument("--frame", type=int, default=10)
-    ap.add_argument("--obj", default="target_024")
-    ap.add_argument("--setups", nargs="+", default=["da3", "mesh"],
-                    help="da3 (splat, 3D de DA3) | mesh (gather sobre la malla); ambos camaras GT")
-    ap.add_argument("--close-kernel", type=int, default=15)
-    ap.add_argument("--exo-source", choices=["mesh", "label"], default="mesh",
-                    help="fuente del objeto EXO: mesh (silueta malla, default) o label (labelmap GT)")
-    ap.add_argument("--export-glb", action="store_true")
-    ap.add_argument("--glb-maxpoints", type=int, default=400_000)
-    a = ap.parse_args()
-    main(a.acc, a.seq, a.cam, a.frame, a.obj, a.setups,
-         export_glb=a.export_glb, glb_max_points=a.glb_maxpoints, close_k=a.close_kernel,
-         exo_source=a.exo_source)
+    print(f'guardado en {out_dir}  setups={args.setups}')
+    print('end')

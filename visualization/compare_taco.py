@@ -112,10 +112,10 @@ def main(a):
           f"{len(a.frames)*len(a.setups)*len(VARIANTS)*len(combos)} inpaintings")
 
     for frame in a.frames:
-        d = TACO_OUT / a.seq / str(frame)
+        d = TACO_OUT / a.acc / a.seq / str(frame)
         ego_path = d / f"ego_{frame}.png"
         cond_path = d / f"exo_{a.cam}_{frame}_{a.obj}_cond.png"
-        frame_dir = results_root / a.seq / f"frame_{frame}"
+        frame_dir = results_root / a.acc / a.seq / f"frame_{frame}"
         # bbox del overview = UNION de las mascaras de todos los setups disponibles
         # (con la de un solo setup el recorte podia cortar el objeto del otro)
         bbox = None
@@ -128,7 +128,7 @@ def main(a):
 
         def file_for(mode, variant, tag, g, s, _fr=frame):
             # el nombre lo distingue el sufijo tag (_withprior/_negro), no el nombre de variante
-            vdir = results_root / a.seq / f"frame_{_fr}" / mode
+            vdir = results_root / a.acc / a.seq / f"frame_{_fr}" / mode
             base = f"result_{mode}{tag}"
             return vdir / (f"{base}_input.png" if g is None else f"{base}_{g}_{s}.png")
 
@@ -169,12 +169,13 @@ def main(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
+    ap.add_argument("--acc", default="(brush, brush, bowl)")
     ap.add_argument("--seq", default="20230919_036")
     ap.add_argument("--cam", default="21218078")
     ap.add_argument("--obj", default="target_024")
     ap.add_argument("--frames", type=int, nargs="+", default=[10, 50])
     ap.add_argument("--setups", nargs="+", default=["da3", "mesh"],
-                    help="setups de denseDA3_taco.py: da3 (mascara DA3) | mesh (mascara malla)")
+                    help="setups de denseDA3_taco.py: da3 (mascara proyeccion) | mesh (mascara malla)")
     ap.add_argument("--strengths", type=float, nargs="+", default=[0.6, 0.9])
     ap.add_argument("--guidances", type=float, nargs="+", default=[5.0, 7.5])
     ap.add_argument("--scale", type=float, default=0.9)

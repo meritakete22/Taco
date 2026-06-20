@@ -4,6 +4,7 @@ taco_out/
 # python
 __pycache__/
 *.pyc
+*.docx
 
 # editores
 .vscode/
