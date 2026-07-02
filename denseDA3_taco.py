@@ -140,6 +140,8 @@ def parse_args():
                              '| mesh (rasterizado de la malla, GT metrica, con oclusion rayo-punto)')
     parser.add_argument('--occ-eps', type=float, default=0.01,
                         help='tolerancia (m) del test de oclusion ego cuando --depth-source mesh')
+    parser.add_argument('--dump-depth', action='store_true',
+                        help='guarda el mapa de profundidad EXO del objeto (colormap + npy) para comparar da3 vs malla')
     parser.add_argument('--close-kernel', type=int, default=15)
     parser.add_argument('--model_path',
                         default=os.environ.get('DA3_MODEL',
@@ -234,6 +236,18 @@ if __name__ == '__main__':
                                               K_ego_pad, s_ego, s_ego)
         exo_mask_sq = (depth_exo_rs > 0).astype(np.uint8) * 255   # objeto EXO = superficie raycast
         print(f'[meshdepth] exo_px={int((depth_exo_rs>0).sum())}  ego_px={int((depth_ego_mesh>0).sum())}')
+
+    # ------------------------------------------------------------------ volcado de profundidad (comparar da3 vs malla)
+    if args.dump_depth:
+        from mesh_depth_taco import depth_colormap
+        d_obj = depth_exo_rs.copy()
+        d_obj[exo_mask_sq == 0] = 0                       # solo el objeto
+        d_nat = unpad(d_obj, exo_meta)
+        Image.fromarray(depth_colormap(d_nat)).save(
+            os.path.join(out_dir, f'exo_{args.frame}_{args.obj}_{args.depth_source}depth_vis.png'))
+        np.save(os.path.join(out_dir, f'exo_{args.frame}_{args.obj}_{args.depth_source}depth.npy'), d_nat)
+        dd = d_nat[d_nat > 0]
+        print(f'[dump-depth {args.depth_source}] exo z(m) min/max={dd.min():.3f}/{dd.max():.3f}')
 
     # ------------------------------------------------------------------ nube densa exo -> objeto
     X3D_dense, colors = depth_2_pointcloud(exo_sq, depth_exo_rs, K_exo_pad)
