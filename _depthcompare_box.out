@@ -1,337 +1,0 @@
-######## (brush, brush, box) / 20230927_029 ########
----- frame 30 ----
-[FASE A] guardado en C:\Users\Luis\Documents\TFM\Taco\taco_out\(brush, brush, box)\20230927_029\30
-  exo (1500, 2048, 3)  K_exo=
-[[1.23289777e+03 0.00000000e+00 1.07767964e+03]
- [0.00000000e+00 1.23171316e+03 7.76413220e+02]
- [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
-  ego (1080, 1920, 3)  K_ego=
-[[1.37675122e+03 0.00000000e+00 9.67685852e+02]
- [0.00000000e+00 1.37624036e+03 5.26817017e+02]
- [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
-[FASE B] obj=target_136 label=4 mask_idx=6 active_px=28484
-  guardado en C:\Users\Luis\Documents\TFM\Taco\taco_out\(brush, brush, box)\20230927_029\30
-end
-[malla] 136_cm.obj  V=53772  F=101870  extent(m)=[0.3034 0.2063 0.0963]
-
-[EXO] pred_px=29047  gt_px=28484  ratio=1.020
-[EXO] IoU(pred_malla, GT_exo) = 0.8656
-[EGO] mascara ego px=158293  (7.63% del frame)
-
-[OK] guardado en taco_out\(brush, brush, box)\20230927_029\30
-W0623 10:36:59.955000 34464 site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-A matching Triton is not available, some optimizations will not be enabled
-Traceback (most recent call last):
-  File "C:\Users\Luis\miniconda3\envs\da3\Lib\site-packages\xformers\__init__.py", line 57, in _is_triton_available
-    import triton  # noqa
-    ^^^^^^^^^^^^^
-ModuleNotFoundError: No module named 'triton'
-[93m[WARN ] Dependency `gsplat` is required for rendering 3DGS. Install via: pip install git+https://github.com/nerfstudio-project/gsplat.git@0b4dddf04cb687367602c01196913cde6a743d70[0m
-objeto EXO = silueta MALLA (exo_21218078_30_target_136_meshmask.png)
-[97m[INFO ] using SwiGLU layer as FFN[0m
-[97m[INFO ] using MLP layer as FFN[0m
-Loading weights from local directory
-[97m[INFO ] Processed Images Done taking 0.10361742973327637 seconds. Shape:  torch.Size([2, 3, 504, 504])[0m
-[97m[INFO ] Model Forward Pass Done. Time: 13.236298322677612 seconds[0m
-[97m[INFO ] Conversion to Prediction Done. Time: 0.0019998550415039062 seconds[0m
-z_obj_exo_GT=1.7176  scale=1.2054
-proyeccion exo->ego: 30662/30662 puntos dentro de la ego
-[mesh] mask_px=223083  cobertura_directa=10.5% (resto rellenado con inpaint)
-guardado en taco_out\(brush, brush, box)\20230927_029\30  setups=['mesh']
-end
-[93m[WARN ] Dependency `gsplat` is required for rendering 3DGS. Install via: pip install git+https://github.com/nerfstudio-project/gsplat.git@0b4dddf04cb687367602c01196913cde6a743d70[0m
-objeto EXO = silueta MALLA (exo_21218078_30_target_136_meshmask.png)
-[meshdepth] exo_px=30233  ego_px=222062
-proyeccion exo->ego: 30233/30233 puntos dentro de la ego
-[oclusion ego] 23950/30233 puntos visibles (eps=0.01 m)
-[meshdepth] mask_px=222144  cobertura_directa=10.5% (resto rellenado con inpaint)
-guardado en taco_out\(brush, brush, box)\20230927_029\30  setups=['meshdepth']
-end
----- frame 60 ----
-[FASE A] guardado en C:\Users\Luis\Documents\TFM\Taco\taco_out\(brush, brush, box)\20230927_029\60
-  exo (1500, 2048, 3)  K_exo=
-[[1.23289777e+03 0.00000000e+00 1.07767964e+03]
- [0.00000000e+00 1.23171316e+03 7.76413220e+02]
- [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
-  ego (1080, 1920, 3)  K_ego=
-[[1.37675122e+03 0.00000000e+00 9.67685852e+02]
- [0.00000000e+00 1.37624036e+03 5.26817017e+02]
- [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
-[FASE B] obj=target_136 label=4 mask_idx=12 active_px=26752
-  guardado en C:\Users\Luis\Documents\TFM\Taco\taco_out\(brush, brush, box)\20230927_029\60
-end
-[malla] 136_cm.obj  V=53772  F=101870  extent(m)=[0.3034 0.2063 0.0963]
-
-[EXO] pred_px=29458  gt_px=26752  ratio=1.101
-[EXO] IoU(pred_malla, GT_exo) = 0.8209
-[EGO] mascara ego px=164307  (7.92% del frame)
-
-[OK] guardado en taco_out\(brush, brush, box)\20230927_029\60
-W0623 10:37:49.832000 7064 site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-A matching Triton is not available, some optimizations will not be enabled
-Traceback (most recent call last):
-  File "C:\Users\Luis\miniconda3\envs\da3\Lib\site-packages\xformers\__init__.py", line 57, in _is_triton_available
-    import triton  # noqa
-    ^^^^^^^^^^^^^
-ModuleNotFoundError: No module named 'triton'
-[93m[WARN ] Dependency `gsplat` is required for rendering 3DGS. Install via: pip install git+https://github.com/nerfstudio-project/gsplat.git@0b4dddf04cb687367602c01196913cde6a743d70[0m
-objeto EXO = silueta MALLA (exo_21218078_60_target_136_meshmask.png)
-[97m[INFO ] using SwiGLU layer as FFN[0m
-[97m[INFO ] using MLP layer as FFN[0m
-Loading weights from local directory
-[97m[INFO ] Processed Images Done taking 0.05799365043640137 seconds. Shape:  torch.Size([2, 3, 504, 504])[0m
-[97m[INFO ] Model Forward Pass Done. Time: 11.223152875900269 seconds[0m
-[97m[INFO ] Conversion to Prediction Done. Time: 0.0020003318786621094 seconds[0m
-z_obj_exo_GT=1.7335  scale=1.2102
-proyeccion exo->ego: 30796/30796 puntos dentro de la ego
-[mesh] mask_px=230604  cobertura_directa=10.2% (resto rellenado con inpaint)
-guardado en taco_out\(brush, brush, box)\20230927_029\60  setups=['mesh']
-end
-[93m[WARN ] Dependency `gsplat` is required for rendering 3DGS. Install via: pip install git+https://github.com/nerfstudio-project/gsplat.git@0b4dddf04cb687367602c01196913cde6a743d70[0m
-objeto EXO = silueta MALLA (exo_21218078_60_target_136_meshmask.png)
-[meshdepth] exo_px=30403  ego_px=229495
-proyeccion exo->ego: 30403/30403 puntos dentro de la ego
-[oclusion ego] 24236/30403 puntos visibles (eps=0.01 m)
-[meshdepth] mask_px=229524  cobertura_directa=9.8% (resto rellenado con inpaint)
-guardado en taco_out\(brush, brush, box)\20230927_029\60  setups=['meshdepth']
-end
----- frame 90 ----
-[FASE A] guardado en C:\Users\Luis\Documents\TFM\Taco\taco_out\(brush, brush, box)\20230927_029\90
-  exo (1500, 2048, 3)  K_exo=
-[[1.23289777e+03 0.00000000e+00 1.07767964e+03]
- [0.00000000e+00 1.23171316e+03 7.76413220e+02]
- [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
-  ego (1080, 1920, 3)  K_ego=
-[[1.37675122e+03 0.00000000e+00 9.67685852e+02]
- [0.00000000e+00 1.37624036e+03 5.26817017e+02]
- [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
-[FASE B] obj=target_136 label=4 mask_idx=18 active_px=26692
-  guardado en C:\Users\Luis\Documents\TFM\Taco\taco_out\(brush, brush, box)\20230927_029\90
-end
-[malla] 136_cm.obj  V=53772  F=101870  extent(m)=[0.3034 0.2063 0.0963]
-
-[EXO] pred_px=29458  gt_px=26692  ratio=1.104
-[EXO] IoU(pred_malla, GT_exo) = 0.8186
-[EGO] mascara ego px=165833  (8.00% del frame)
-
-[OK] guardado en taco_out\(brush, brush, box)\20230927_029\90
-W0623 10:38:33.340000 38060 site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-A matching Triton is not available, some optimizations will not be enabled
-Traceback (most recent call last):
-  File "C:\Users\Luis\miniconda3\envs\da3\Lib\site-packages\xformers\__init__.py", line 57, in _is_triton_available
-    import triton  # noqa
-    ^^^^^^^^^^^^^
-ModuleNotFoundError: No module named 'triton'
-[93m[WARN ] Dependency `gsplat` is required for rendering 3DGS. Install via: pip install git+https://github.com/nerfstudio-project/gsplat.git@0b4dddf04cb687367602c01196913cde6a743d70[0m
-objeto EXO = silueta MALLA (exo_21218078_90_target_136_meshmask.png)
-[97m[INFO ] using SwiGLU layer as FFN[0m
-[97m[INFO ] using MLP layer as FFN[0m
-Loading weights from local directory
-[97m[INFO ] Processed Images Done taking 0.06295156478881836 seconds. Shape:  torch.Size([2, 3, 504, 504])[0m
-[97m[INFO ] Model Forward Pass Done. Time: 11.73014211654663 seconds[0m
-[97m[INFO ] Conversion to Prediction Done. Time: 0.0009999275207519531 seconds[0m
-z_obj_exo_GT=1.7347  scale=1.2230
-proyeccion exo->ego: 30808/30808 puntos dentro de la ego
-[mesh] mask_px=233065  cobertura_directa=9.9% (resto rellenado con inpaint)
-guardado en taco_out\(brush, brush, box)\20230927_029\90  setups=['mesh']
-end
-[93m[WARN ] Dependency `gsplat` is required for rendering 3DGS. Install via: pip install git+https://github.com/nerfstudio-project/gsplat.git@0b4dddf04cb687367602c01196913cde6a743d70[0m
-objeto EXO = silueta MALLA (exo_21218078_90_target_136_meshmask.png)
-[meshdepth] exo_px=30403  ego_px=231983
-proyeccion exo->ego: 30403/30403 puntos dentro de la ego
-[oclusion ego] 24147/30403 puntos visibles (eps=0.01 m)
-[meshdepth] mask_px=232002  cobertura_directa=9.7% (resto rellenado con inpaint)
-guardado en taco_out\(brush, brush, box)\20230927_029\90  setups=['meshdepth']
-end
->>> frames validos: 30 60 90
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\hooks\context_parallel.py:341: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  def _all_gather_anything(tensor: torch.Tensor, dim: int, group: dist.device_mesh.DeviceMesh) -> torch.Tensor:
-C:\Users\Luis\miniconda3\envs\tfm\lib\site-packages\xformers\ops\fmha\attn_bias.py:1964: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  torch._dynamo.allow_in_graph(LowerTriangularMask)
-C:\Users\Luis\miniconda3\envs\tfm\lib\site-packages\xformers\ops\fmha\attn_bias.py:1965: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  torch._dynamo.allow_in_graph(LowerTriangularMaskWithTensorBias)
-W0623 10:39:16.351000 12556 site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-A matching Triton is not available, some optimizations will not be enabled
-Traceback (most recent call last):
-  File "C:\Users\Luis\miniconda3\envs\tfm\lib\site-packages\xformers\__init__.py", line 57, in _is_triton_available
-    import triton  # noqa
-ModuleNotFoundError: No module named 'triton'
-C:\Users\Luis\miniconda3\envs\tfm\lib\site-packages\xformers\ops\sp24.py:559: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  torch._dynamo.allow_in_graph(Sparse24TensorCuSparseLt)
-C:\Users\Luis\miniconda3\envs\tfm\lib\site-packages\xformers\ops\sp24.py:560: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  torch._dynamo.allow_in_graph(Sparse24TensorCutlass)
-C:\Users\Luis\miniconda3\envs\tfm\lib\site-packages\xformers\ops\sp24.py:770: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  return cast(F, torch._dynamo.allow_in_graph(func))
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\attention_processor.py:52: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class Attention(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\attention.py:538: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class GatedSelfAttentionDense(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\attention.py:580: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class JointTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\attention.py:752: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class BasicTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\attention.py:1133: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class TemporalBasicTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\attention.py:1335: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class FreeNoiseTransformerBlock(nn.Module):
-C:\Users\Luis\miniconda3\envs\tfm\lib\site-packages\torch\compiler\__init__.py:148: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  return torch._dynamo.allow_in_graph(fn)
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\auraflow_transformer_2d.py:147: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class AuraFlowSingleTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\auraflow_transformer_2d.py:197: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class AuraFlowJointTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\cogvideox_transformer_3d.py:38: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class CogVideoXBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\consisid_transformer_3d.py:232: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class ConsisIDBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\hunyuan_transformer_2d.py:57: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class HunyuanDiTBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\stable_audio_transformer.py:65: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class StableAudioDiTBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_allegro.py:36: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class AllegroTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\attention_dispatch.py:1771: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  def all_to_all_single_any_qkv_async(
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\attention_dispatch.py:1805: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  def all_to_all_single_any_o_async(x: torch.Tensor, group: dist.ProcessGroup, **kwargs) -> Callable[..., torch.Tensor]:
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_bria.py:366: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class BriaTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_bria.py:451: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class BriaSingleTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_bria_fibo.py:244: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class BriaFiboSingleTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_bria_fibo.py:308: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class BriaFiboTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_flux.py:356: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class FluxSingleTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_flux.py:410: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class FluxTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_chroma.py:204: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class ChromaSingleTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_chroma.py:276: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class ChromaTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_chronoedit.py:435: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class WanTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_cogview4.py:456: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class CogView4TransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_easyanimate.py:209: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class EasyAnimateTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_glm_image.py:351: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class GlmImageTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_helios.py:376: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class HeliosTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_hidream_image.py:140: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class HiDreamAttention(Attention):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_hidream_image.py:421: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class HiDreamImageSingleTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_hidream_image.py:490: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class HiDreamImageTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_hunyuanimage.py:267: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class HunyuanImageIndividualTokenRefinerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_hunyuanimage.py:461: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class HunyuanImageSingleTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_hunyuanimage.py:538: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class HunyuanImageTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_longcat_image.py:215: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class LongCatImageSingleTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_longcat_image.py:269: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class LongCatImageTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_ltx.py:282: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class LTXVideoTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_ltx.py:385: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class LTXVideoTransformer3DModel(
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_mochi.py:119: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class MochiTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_mochi.py:309: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class MochiTransformer3DModel(ModelMixin, ConfigMixin, PeftAdapterMixin, FromOriginalModelMixin, CacheMixin):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_ovis_image.py:215: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class OvisImageSingleTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_ovis_image.py:272: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class OvisImageTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_qwenimage.py:578: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class QwenImageTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_sd3.py:39: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class SD3SingleTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_skyreels_v2.py:439: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class SkyReelsV2TransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_wan.py:420: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class WanTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\transformers\transformer_z_image.py:184: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class ZImageTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\controlnets\controlnet_z_image.py:190: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class ZImageTransformerBlock(nn.Module):
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\models\controlnets\controlnet_z_image.py:337: FutureWarning: torch._dynamo.allow_in_graph is deprecated and will be removed in a future version. Use torch._dynamo.nonstrict_trace instead.
-  class ZImageControlTransformerBlock(nn.Module):
-[2026-06-23 10:39:29,462] INFO — Device: cuda | dtype: torch.float16 | low_vram=True
-[2026-06-23 10:39:29,728] INFO — HTTP Request: HEAD https://huggingface.co/h94/IP-Adapter/resolve/main/models/image_encoder/config.json "HTTP/1.1 307 Temporary Redirect"
-[2026-06-23 10:39:29,745] INFO — HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/h94/IP-Adapter/018e402774aeeddd60609b4ecdb7e298259dc729/models%2Fimage_encoder%2Fconfig.json "HTTP/1.1 200 OK"
-[2026-06-23 10:39:29,914] INFO — HTTP Request: HEAD https://huggingface.co/h94/IP-Adapter/resolve/main/models/image_encoder/model.safetensors "HTTP/1.1 302 Found"
-Loading weights:   0%|          | 0/520 [00:00<?, ?it/s]Loading weights:  11%|#         | 57/520 [00:00<00:00, 529.46it/s]Loading weights:  23%|##3       | 121/520 [00:00<00:00, 538.83it/s]Loading weights:  36%|###5      | 185/520 [00:00<00:00, 550.97it/s]Loading weights:  48%|####7     | 249/520 [00:00<00:00, 542.21it/s]Loading weights:  58%|#####8    | 304/520 [00:00<00:00, 543.94it/s]Loading weights:  69%|######9   | 361/520 [00:00<00:00, 530.79it/s]Loading weights:  82%|########1 | 425/520 [00:00<00:00, 527.85it/s]Loading weights:  94%|#########4| 489/520 [00:00<00:00, 531.79it/s]Loading weights: 100%|##########| 520/520 [00:00<00:00, 549.60it/s]
-[1mCLIPVisionModelWithProjection LOAD REPORT[0m from: h94/IP-Adapter
-Key                                  | Status     |  | 
--------------------------------------+------------+--+-
-vision_model.embeddings.position_ids | UNEXPECTED |  | 
-
-Notes:
-- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
-C:\Users\Luis\miniconda3\envs\tfm\lib\site-packages\huggingface_hub\utils\_validators.py:206: UserWarning: The `local_dir_use_symlinks` argument is deprecated and ignored in `hf_hub_download`. Downloading to a local directory does not use symlinks anymore.
-  warnings.warn(
-[2026-06-23 10:39:31,655] INFO — HTTP Request: HEAD https://huggingface.co/diffusers/stable-diffusion-xl-1.0-inpainting-0.1/resolve/main/model_index.json "HTTP/1.1 307 Temporary Redirect"
-[2026-06-23 10:39:31,670] INFO — HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/diffusers/stable-diffusion-xl-1.0-inpainting-0.1/115134f363124c53c7d878647567d04daf26e41e/model_index.json "HTTP/1.1 200 OK"
-[2026-06-23 10:39:31,833] INFO — HTTP Request: GET https://huggingface.co/api/models/diffusers/stable-diffusion-xl-1.0-inpainting-0.1 "HTTP/1.1 200 OK"
-[2026-06-23 10:39:31,985] INFO — HTTP Request: HEAD https://huggingface.co/diffusers/stable-diffusion-xl-1.0-inpainting-0.1/resolve/main/model_index.json "HTTP/1.1 307 Temporary Redirect"
-[2026-06-23 10:39:32,000] INFO — HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/diffusers/stable-diffusion-xl-1.0-inpainting-0.1/115134f363124c53c7d878647567d04daf26e41e/model_index.json "HTTP/1.1 200 OK"
-Loading pipeline components...:   0%|          | 0/7 [00:00<?, ?it/s]
-Loading weights:   0%|          | 0/517 [00:00<?, ?it/s][A
-Loading weights:  78%|#######8  | 404/517 [00:00<00:00, 4014.00it/s][ALoading weights: 100%|##########| 517/517 [00:00<00:00, 4110.05it/s]
-[1mCLIPTextModelWithProjection LOAD REPORT[0m from: C:\Users\Luis\.cache\huggingface\hub\models--diffusers--stable-diffusion-xl-1.0-inpainting-0.1\snapshots\115134f363124c53c7d878647567d04daf26e41e\text_encoder_2
-Key                                | Status     |  | 
------------------------------------+------------+--+-
-text_model.embeddings.position_ids | UNEXPECTED |  | 
-
-Notes:
-- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
-Loading pipeline components...:  14%|#4        | 1/7 [00:00<00:01,  3.20it/s]Loading pipeline components...:  29%|##8       | 2/7 [00:00<00:01,  4.91it/s]Loading pipeline components...:  57%|#####7    | 4/7 [00:00<00:00,  8.84it/s]
-Loading weights:   0%|          | 0/196 [00:00<?, ?it/s][ALoading weights: 100%|##########| 196/196 [00:00<00:00, 3430.69it/s]
-[1mCLIPTextModel LOAD REPORT[0m from: C:\Users\Luis\.cache\huggingface\hub\models--diffusers--stable-diffusion-xl-1.0-inpainting-0.1\snapshots\115134f363124c53c7d878647567d04daf26e41e\text_encoder
-Key                                | Status     |  | 
------------------------------------+------------+--+-
-text_model.embeddings.position_ids | UNEXPECTED |  | 
-
-Notes:
-- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
-Loading pipeline components...:  86%|########5 | 6/7 [00:00<00:00,  8.49it/s]The config attributes {'decay': 0.9999, 'inv_gamma': 1.0, 'min_decay': 0.0, 'optimization_step': 37000, 'power': 0.6666666666666666, 'update_after_step': 0, 'use_ema_warmup': False} were passed to UNet2DConditionModel, but are not expected and will be ignored. Please verify your config.json configuration file.
-Loading pipeline components...: 100%|##########| 7/7 [00:01<00:00,  4.00it/s]Loading pipeline components...: 100%|##########| 7/7 [00:01<00:00,  4.84it/s]
-[2026-06-23 10:39:33,611] INFO — HTTP Request: HEAD https://huggingface.co/h94/IP-Adapter/resolve/main/sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors "HTTP/1.1 302 Found"
-C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\pipelines\pipeline_utils.py:2263: FutureWarning: `enable_vae_slicing` is deprecated and will be removed in version 0.40.0. Calling `enable_vae_slicing()` on a `StableDiffusionXLInpaintPipeline` is deprecated and this method will be removed in a future version. Please use `pipe.vae.enable_slicing()`.
-  deprecate(
-[2026-06-23 10:39:34,426] INFO — IP-Adapter scale = 0.90
-[2026-06-23 10:39:34,595] INFO — seed=1024 guidance=7.5 strength=0.60 steps=30 prior=True
-[plan] frames=[30, 60, 90] setups=['mesh', 'meshdepth'] combos(g,s)=[(7.5, 0.6), (7.5, 0.9)] -> 24 inpaintings
-
-== frame 30 | mesh/prior | g7.5 s0.6 steps 30 ==
-  0%|          | 0/18 [00:00<?, ?it/s]C:\Users\Luis\Documents\TFM\testClaude\src\diffusers\src\diffusers\image_processor.py:1351: UserWarning: The aspect ratio of the mask does not match the aspect ratio of the output image. Please update your masks or adjust the output size for optimal performance.
-  warnings.warn(
-  6%|5         | 1/18 [00:11<03:07, 11.01s/it] 11%|#1        | 2/18 [00:11<01:17,  4.84s/it] 17%|#6        | 3/18 [00:12<00:43,  2.90s/it] 22%|##2       | 4/18 [00:12<00:28,  2.02s/it] 28%|##7       | 5/18 [00:13<00:19,  1.51s/it] 33%|###3      | 6/18 [00:14<00:14,  1.20s/it] 39%|###8      | 7/18 [00:14<00:10,  1.00it/s] 44%|####4     | 8/18 [00:15<00:08,  1.15it/s] 50%|#####     | 9/18 [00:15<00:07,  1.26it/s] 56%|#####5    | 10/18 [00:16<00:05,  1.37it/s] 61%|######1   | 11/18 [00:17<00:04,  1.44it/s] 67%|######6   | 12/18 [00:17<00:04,  1.49it/s] 72%|#######2  | 13/18 [00:18<00:03,  1.54it/s] 78%|#######7  | 14/18 [00:18<00:02,  1.55it/s] 83%|########3 | 15/18 [00:19<00:01,  1.52it/s] 89%|########8 | 16/18 [00:20<00:01,  1.53it/s] 94%|#########4| 17/18 [00:20<00:00,  1.55it/s]100%|##########| 18/18 [00:21<00:00,  1.54it/s]100%|##########| 18/18 [00:21<00:00,  1.19s/it]
-[2026-06-23 10:40:04,996] INFO — Guardado \u2192 C:\Users\Luis\Documents\TFM\Taco\taco_out\results_depthcompare\(brush, brush, box)\20230927_029\frame_30\mesh\result_mesh_withprior_7.5_0.6.png
-[2026-06-23 10:40:05,136] INFO — seed=1024 guidance=7.5 strength=0.90 steps=30 prior=True
-
-== frame 30 | mesh/prior | g7.5 s0.9 steps 30 ==
-  0%|          | 0/27 [00:00<?, ?it/s]  4%|3         | 1/27 [00:02<01:00,  2.31s/it]  7%|7         | 2/27 [00:02<00:33,  1.33s/it] 11%|#1        | 3/27 [00:03<00:23,  1.00it/s] 15%|#4        | 4/27 [00:04<00:19,  1.17it/s] 19%|#8        | 5/27 [00:04<00:17,  1.29it/s] 22%|##2       | 6/27 [00:05<00:15,  1.38it/s] 26%|##5       | 7/27 [00:06<00:13,  1.44it/s] 30%|##9       | 8/27 [00:06<00:12,  1.48it/s] 33%|###3      | 9/27 [00:07<00:11,  1.51it/s] 37%|###7      | 10/27 [00:07<00:11,  1.53it/s] 41%|####      | 11/27 [00:08<00:10,  1.53it/s] 44%|####4     | 12/27 [00:09<00:09,  1.54it/s] 48%|####8     | 13/27 [00:09<00:09,  1.55it/s] 52%|#####1    | 14/27 [00:10<00:08,  1.55it/s] 56%|#####5    | 15/27 [00:11<00:07,  1.55it/s] 59%|#####9    | 16/27 [00:11<00:07,  1.55it/s] 63%|######2   | 17/27 [00:12<00:06,  1.55it/s] 67%|######6   | 18/27 [00:13<00:05,  1.55it/s] 70%|#######   | 19/27 [00:13<00:05,  1.54it/s] 74%|#######4  | 20/27 [00:14<00:04,  1.54it/s] 78%|#######7  | 21/27 [00:15<00:03,  1.53it/s] 81%|########1 | 22/27 [00:15<00:03,  1.52it/s] 85%|########5 | 23/27 [00:16<00:02,  1.51it/s] 89%|########8 | 24/27 [00:17<00:02,  1.50it/s] 93%|#########2| 25/27 [00:17<00:01,  1.50it/s] 96%|#########6| 26/27 [00:18<00:00,  1.50it/s]100%|##########| 27/27 [00:19<00:00,  1.47it/s]100%|##########| 27/27 [00:19<00:00,  1.41it/s]
-[2026-06-23 10:40:30,064] INFO — Guardado \u2192 C:\Users\Luis\Documents\TFM\Taco\taco_out\results_depthcompare\(brush, brush, box)\20230927_029\frame_30\mesh\result_mesh_withprior_7.5_0.9.png
-[2026-06-23 10:40:30,182] INFO — seed=1024 guidance=7.5 strength=0.60 steps=30 prior=False
-
-== frame 30 | mesh/negro | g7.5 s0.6 steps 30 ==
-  0%|          | 0/18 [00:00<?, ?it/s]  6%|5         | 1/18 [00:02<00:39,  2.35s/it] 11%|#1        | 2/18 [00:03<00:21,  1.35s/it] 17%|#6        | 3/18 [00:03<00:15,  1.03s/it] 22%|##2       | 4/18 [00:04<00:12,  1.12it/s] 28%|##7       | 5/18 [00:04<00:10,  1.24it/s] 33%|###3      | 6/18 [00:05<00:09,  1.32it/s] 39%|###8      | 7/18 [00:06<00:08,  1.37it/s] 44%|####4     | 8/18 [00:06<00:07,  1.40it/s] 50%|#####     | 9/18 [00:07<00:06,  1.42it/s] 56%|#####5    | 10/18 [00:08<00:05,  1.44it/s] 61%|######1   | 11/18 [00:09<00:04,  1.45it/s] 67%|######6   | 12/18 [00:09<00:04,  1.46it/s] 72%|#######2  | 13/18 [00:10<00:03,  1.46it/s] 78%|#######7  | 14/18 [00:11<00:02,  1.44it/s] 83%|########3 | 15/18 [00:11<00:02,  1.41it/s] 89%|########8 | 16/18 [00:12<00:01,  1.41it/s] 94%|#########4| 17/18 [00:13<00:00,  1.43it/s]100%|##########| 18/18 [00:13<00:00,  1.45it/s]100%|##########| 18/18 [00:13<00:00,  1.29it/s]
-[2026-06-23 10:40:48,901] INFO — Guardado \u2192 C:\Users\Luis\Documents\TFM\Taco\taco_out\results_depthcompare\(brush, brush, box)\20230927_029\frame_30\mesh\result_mesh_negro_7.5_0.6.png
-[2026-06-23 10:40:49,008] INFO — seed=1024 guidance=7.5 strength=0.90 steps=30 prior=False
-
-== frame 30 | mesh/negro | g7.5 s0.9 steps 30 ==
-  0%|          | 0/27 [00:00<?, ?it/s]  4%|3         | 1/27 [00:02<00:56,  2.17s/it]  7%|7         | 2/27 [00:02<00:33,  1.32s/it] 11%|#1        | 3/27 [00:03<00:24,  1.01s/it] 15%|#4        | 4/27 [00:04<00:20,  1.15it/s] 19%|#8        | 5/27 [00:04<00:17,  1.26it/s] 22%|##2       | 6/27 [00:05<00:15,  1.33it/s] 26%|##5       | 7/27 [00:06<00:14,  1.38it/s] 30%|##9       | 8/27 [00:06<00:13,  1.42it/s] 33%|###3      | 9/27 [00:07<00:12,  1.45it/s] 37%|###7      | 10/27 [00:08<00:11,  1.46it/s] 41%|####      | 11/27 [00:08<00:10,  1.47it/s] 44%|####4     | 12/27 [00:09<00:10,  1.48it/s] 48%|####8     | 13/27 [00:10<00:09,  1.48it/s] 52%|#####1    | 14/27 [00:10<00:08,  1.48it/s] 56%|#####5    | 15/27 [00:11<00:08,  1.48it/s] 59%|#####9    | 16/27 [00:12<00:07,  1.48it/s] 63%|######2   | 17/27 [00:12<00:06,  1.47it/s] 67%|######6   | 18/27 [00:13<00:06,  1.47it/s] 70%|#######   | 19/27 [00:14<00:05,  1.48it/s] 74%|#######4  | 20/27 [00:14<00:04,  1.49it/s] 78%|#######7  | 21/27 [00:15<00:04,  1.49it/s] 81%|########1 | 22/27 [00:16<00:03,  1.49it/s] 85%|########5 | 23/27 [00:16<00:02,  1.48it/s] 89%|########8 | 24/27 [00:17<00:02,  1.48it/s] 93%|#########2| 25/27 [00:18<00:01,  1.48it/s] 96%|#########6| 26/27 [00:18<00:00,  1.48it/s]100%|##########| 27/27 [00:19<00:00,  1.48it/s]100%|##########| 27/27 [00:19<00:00,  1.37it/s]
-[2026-06-23 10:41:14,358] INFO — Guardado \u2192 C:\Users\Luis\Documents\TFM\Taco\taco_out\results_depthcompare\(brush, brush, box)\20230927_029\frame_30\mesh\result_mesh_negro_7.5_0.9.png
-[2026-06-23 10:41:14,516] INFO — seed=1024 guidance=7.5 strength=0.60 steps=30 prior=True
-
-== frame 30 | meshdepth/prior | g7.5 s0.6 steps 30 ==
-  0%|          | 0/18 [00:00<?, ?it/s]  6%|5         | 1/18 [00:02<00:36,  2.16s/it] 11%|#1        | 2/18 [00:02<00:21,  1.33s/it] 17%|#6        | 3/18 [00:03<00:15,  1.04s/it] 22%|##2       | 4/18 [00:04<00:12,  1.12it/s] 28%|##7       | 5/18 [00:04<00:10,  1.23it/s] 33%|###3      | 6/18 [00:05<00:09,  1.30it/s] 39%|###8      | 7/18 [00:06<00:08,  1.35it/s] 44%|####4     | 8/18 [00:07<00:07,  1.35it/s] 50%|#####     | 9/18 [00:07<00:06,  1.32it/s] 56%|#####5    | 10/18 [00:08<00:06,  1.30it/s] 61%|######1   | 11/18 [00:09<00:05,  1.30it/s] 67%|######6   | 12/18 [00:10<00:04,  1.30it/s] 72%|#######2  | 13/18 [00:10<00:03,  1.31it/s] 78%|#######7  | 14/18 [00:11<00:02,  1.36it/s] 83%|########3 | 15/18 [00:12<00:02,  1.34it/s] 89%|########8 | 16/18 [00:13<00:01,  1.31it/s] 94%|#########4| 17/18 [00:13<00:00,  1.33it/s]100%|##########| 18/18 [00:14<00:00,  1.36it/s]100%|##########| 18/18 [00:14<00:00,  1.23it/s]
-[2026-06-23 10:41:34,194] INFO — Guardado \u2192 C:\Users\Luis\Documents\TFM\Taco\taco_out\results_depthcompare\(brush, brush, box)\20230927_029\frame_30\meshdepth\result_meshdepth_withprior_7.5_0.6.png
-[2026-06-23 10:41:34,402] INFO — seed=1024 guidance=7.5 strength=0.90 steps=30 prior=True
