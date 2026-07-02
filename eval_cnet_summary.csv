@@ -1,0 +1,4 @@
+variante,PSNR↑,SSIM↑,LPIPS↓,CLIP↑
+base,16.54,0.783,0.396,0.830
+cnet_mesh,17.90,0.791,0.326,0.876
+cnet_da3,18.10,0.805,0.305,0.892
