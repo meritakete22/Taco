@@ -21,7 +21,7 @@ OUT = str(Path(__file__).parent / 'taco_out')
 
 def extract(acc, seq, cam, frame, out_root=OUT, base=taco_io.BASE_DEFAULT, save=True):
     p = taco_io.paths(acc, seq, base)
-    out_dir = os.path.join(out_root, seq, str(frame))
+    out_dir = os.path.join(out_root, acc, seq, str(frame))   # agrupado por acc
     os.makedirs(out_dir, exist_ok=True)
 
     # --- EXO: leer raw (tratado como pinhole con K raw) ---

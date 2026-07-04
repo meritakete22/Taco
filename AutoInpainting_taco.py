@@ -131,6 +131,7 @@ def ejecutar_inpainting(pipeline, img_path, mask_path, cond_path, out_dir, tag_b
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Inpainting SDXL + IP-Adapter Plus (TACO)")
+    ap.add_argument("--acc", default="(brush, brush, bowl)")
     ap.add_argument("--seq", default="20230919_036")
     ap.add_argument("--frame", type=int, default=100)
     ap.add_argument("--obj", default="target_024")
@@ -148,7 +149,7 @@ if __name__ == "__main__":
                     help="lado largo al que corre SDXL (resultado vuelve a nativo); nativo=lentisimo")
     a = ap.parse_args()
 
-    d = TACO_OUT / a.seq / str(a.frame)
+    d = TACO_OUT / a.acc / a.seq / str(a.frame)
     base = f"ego_{a.frame}_{a.obj}_{a.setup}"   # salidas de denseDA3_taco
     img_path = d / f"ego_{a.frame}.png"
     mask_path = d / f"{base}_mask.png"
@@ -160,7 +161,7 @@ if __name__ == "__main__":
     if prior_path is not None:
         assert prior_path.exists(), f"prior no existe: {prior_path}"
 
-    out_dir = RESULTS_DIR / a.seq / str(a.frame)
+    out_dir = RESULTS_DIR / a.acc / a.seq / str(a.frame)
     tag_base = f"result_{a.cam}_{a.obj}_{a.setup}"
 
     pipeline = cargar_pipeline(ip_adapter_scale=a.scale)
