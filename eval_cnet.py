@@ -1,21 +1,30 @@
 """Metricas de calidad del inpainting (region del objeto) vs ego original.
 
-Para cada ejemplo y strength compara 3 variantes contra la ego original, recortando a la bbox
-de la mascara meshdepth:  base (sin ControlNet) | cnet_mesh (depth GT) | cnet_da3 (depth estimada).
+Para cada ejemplo y strength compara las VARIANTS contra la ego original, recortando a la bbox
+de la mascara meshdepth:  base (sin ControlNet) | cnet_mesh (depth GT) | cnet_da3 (estimada) | ...
 Metricas: LPIPS (perceptual, menor=mejor), SSIM (estructura), PSNR (pixel), CLIP-sim (semantica).
 
+Para que la comparacion sea justa, cada resultado se COMPOSITA sobre la ego original con la
+mascara antes de medir (fuera del objeto todo es identico a la referencia; las diferencias
+metricas provienen solo de la region inpaintada, no del roundtrip VAE/resize de cada pipeline).
+Las medias son PAREADAS: un (ejemplo, strength) solo cuenta si existen TODAS las variantes,
+y se reportan por strength con desviacion estandar (no se mezclan strengths).
+
 Requiere (env tfm):  pip install torchmetrics lpips
-Salida: taco_out/eval_cnet.tsv + resumen por variante.
-Uso:  python eval_cnet.py            (edita EXAMPLES / STRENGTHS / G abajo)
+Salida: taco_out/eval_cnet.tsv (todas las filas, tambien las no pareadas) + resumen pareado.
+Uso:  python eval_cnet.py            (edita EXAMPLES / VARIANTS / STRENGTHS / G abajo)
 """
 import os, csv
 import numpy as np, torch
 from PIL import Image
 
+from visualization.viz_utils import load, bbox_of
+
 OUT = "taco_out"
 G = "7.5"
 STRENGTHS = ["0.6", "0.9"]
 PAD = 20
+VARIANTS = ["base", "cnet_mesh", "cnet_da3"]   # anade "cnet_meshfull" cuando existan esos resultados
 # "acc", "seq", frame, "obj"
 EXAMPLES = [
     ("(brush, brush, box)",   "20230927_029", 60, "target_136"),
@@ -41,15 +50,18 @@ except Exception as e:
     print("[warn] CLIP no disponible, se omite:", e); HAS_CLIP = False
 
 
-def load(p):
-    return np.array(Image.open(p).convert("RGB")) if os.path.exists(p) else None
-
-
-def crop(img, bb, ref_shape=None):
-    if ref_shape is not None and img.shape[:2] != ref_shape:
-        img = np.array(Image.fromarray(img).resize((ref_shape[1], ref_shape[0])))
+def crop(img, bb):
     y0, y1, x0, x1 = bb
     return img[y0:y1, x0:x1]
+
+
+def variant_path(acc, seq, fr, name, s):
+    if name == "base":
+        return os.path.join(OUT, "results_cnet_base", acc, seq, f"frame_{fr}", "meshdepth",
+                            f"result_meshdepth_withprior_{G}_{s}.png")
+    ctrl = name.replace("cnet_", "")
+    return os.path.join(OUT, "pruebas_cnet",
+                        f"result_cnetdepth_{seq}_f{fr}_meshdepth_ctrl{ctrl}_prior_{G}_{s}.png")
 
 
 def to_t(img):
@@ -81,26 +93,30 @@ def main():
         if ego is None or not os.path.exists(mpath):
             print(f"[skip] {acc}/{seq} f{fr}: falta ego o mascara"); continue
         mask = np.array(Image.open(mpath).convert("L"))
-        ys, xs = np.where(mask > 127); H, W = mask.shape
-        bb = (max(ys.min() - PAD, 0), min(ys.max() + PAD, H), max(xs.min() - PAD, 0), min(xs.max() + PAD, W))
+        bb = bbox_of(mask, pad=PAD)
+        if bb is None:
+            print(f"[skip] {acc}/{seq} f{fr}: mascara vacia"); continue
+        m3 = (mask > 127)[..., None]
         egoc = crop(ego, bb)
         for s in STRENGTHS:
-            variants = {
-                "base":      os.path.join(OUT, "results_cnet_base", acc, seq, f"frame_{fr}", "meshdepth",
-                                          f"result_meshdepth_withprior_{G}_{s}.png"),
-                "cnet_mesh": os.path.join(OUT, "pruebas_cnet",
-                                          f"result_cnetdepth_{seq}_f{fr}_meshdepth_ctrlmesh_prior_{G}_{s}.png"),
-                "cnet_da3":  os.path.join(OUT, "pruebas_cnet",
-                                          f"result_cnetdepth_{seq}_f{fr}_meshdepth_ctrlda3_prior_{G}_{s}.png"),
-            }
-            for name, p in variants.items():
+            got = {}
+            for name in VARIANTS:
+                p = variant_path(acc, seq, fr, name, s)
                 img = load(p)
                 if img is None:
                     print(f"[falta] {name}: {p}"); continue
-                P, S, L, C = metrics(crop(img, bb, ego.shape[:2]), egoc)
+                if img.shape[:2] != ego.shape[:2]:
+                    img = np.array(Image.fromarray(img).resize((ego.shape[1], ego.shape[0])))
+                img = np.where(m3, img, ego)   # composita sobre la ego: solo cuenta la region del objeto
+                P, S, L, C = metrics(crop(img, bb), egoc)
                 rows.append([acc, seq, fr, obj, s, name, P, S, L, C])
-                agg.setdefault(name, []).append((P, S, L, C))
-                print(f"  {acc[:20]:20s} f{fr} s{s} {name:9s}  PSNR={P:5.2f} SSIM={S:.3f} LPIPS={L:.3f} CLIP={C:.3f}")
+                got[name] = (P, S, L, C)
+                print(f"  {acc[:20]:20s} f{fr} s{s} {name:13s}  PSNR={P:5.2f} SSIM={S:.3f} LPIPS={L:.3f} CLIP={C:.3f}")
+            if len(got) == len(VARIANTS):
+                for name, v in got.items():
+                    agg.setdefault((s, name), []).append(v)
+            elif got:
+                print(f"[no pareado] {acc} f{fr} s{s}: solo {sorted(got)} -> fuera de las medias")
 
     with open(os.path.join(OUT, "eval_cnet.tsv"), "w", newline="") as fh:
         w = csv.writer(fh, delimiter="\t")
@@ -108,14 +124,19 @@ def main():
         for r in rows:
             w.writerow(r[:6] + [f"{x:.4f}" for x in r[6:]])
 
-    print("\n================ MEDIAS por variante ================")
-    print(f"{'variant':10s} {'PSNR↑':>7s} {'SSIM↑':>7s} {'LPIPS↓':>7s} {'CLIP↑':>7s}  (n)")
-    for name in ("base", "cnet_mesh", "cnet_da3"):
-        if name not in agg:
-            continue
-        a = np.array(agg[name])
-        print(f"{name:10s} {a[:,0].mean():7.2f} {a[:,1].mean():7.3f} {a[:,2].mean():7.3f} "
-              f"{np.nanmean(a[:,3]):7.3f}  ({len(a)})")
+    print("\n====== MEDIAS pareadas (solo ejemplos con todas las variantes) ======")
+    for s in STRENGTHS:
+        if not any((s, name) in agg for name in VARIANTS):
+            print(f"\n-- strength {s}: sin ejemplos pareados --"); continue
+        print(f"\n-- strength {s} --")
+        print(f"{'variant':13s} {'PSNR↑':>12s} {'SSIM↑':>13s} {'LPIPS↓':>13s} {'CLIP↑':>13s}  (n)")
+        for name in VARIANTS:
+            a = np.array(agg.get((s, name), []))
+            if not len(a):
+                continue
+            print(f"{name:13s} {a[:,0].mean():6.2f}±{a[:,0].std():4.2f} "
+                  f"{a[:,1].mean():7.3f}±{a[:,1].std():5.3f} {a[:,2].mean():7.3f}±{a[:,2].std():5.3f} "
+                  f"{np.nanmean(a[:,3]):7.3f}±{np.nanstd(a[:,3]):5.3f}  ({len(a)})")
     print(f"\nTABLA -> {OUT}/eval_cnet.tsv")
 
 

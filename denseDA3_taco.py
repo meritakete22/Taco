@@ -243,11 +243,14 @@ if __name__ == '__main__':
         d_obj = depth_exo_rs.copy()
         d_obj[exo_mask_sq == 0] = 0                       # solo el objeto
         d_nat = unpad(d_obj, exo_meta)
-        Image.fromarray(depth_colormap(d_nat)).save(
-            os.path.join(out_dir, f'exo_{args.frame}_{args.obj}_{args.depth_source}depth_vis.png'))
-        np.save(os.path.join(out_dir, f'exo_{args.frame}_{args.obj}_{args.depth_source}depth.npy'), d_nat)
         dd = d_nat[d_nat > 0]
-        print(f'[dump-depth {args.depth_source}] exo z(m) min/max={dd.min():.3f}/{dd.max():.3f}')
+        if dd.size:
+            Image.fromarray(depth_colormap(d_nat)).save(
+                os.path.join(out_dir, f'exo_{args.frame}_{args.obj}_{args.depth_source}depth_vis.png'))
+            np.save(os.path.join(out_dir, f'exo_{args.frame}_{args.obj}_{args.depth_source}depth.npy'), d_nat)
+            print(f'[dump-depth {args.depth_source}] exo z(m) min/max={dd.min():.3f}/{dd.max():.3f}')
+        else:
+            print(f'[dump-depth {args.depth_source}] objeto sin profundidad en la exo: no se guarda')
 
     # ------------------------------------------------------------------ nube densa exo -> objeto
     X3D_dense, colors = depth_2_pointcloud(exo_sq, depth_exo_rs, K_exo_pad)
