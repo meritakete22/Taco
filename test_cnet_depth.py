@@ -17,6 +17,8 @@ import torch
 from PIL import Image
 from diffusers import StableDiffusionXLControlNetInpaintPipeline, ControlNetModel
 
+from AutoInpainting_taco import _fit_size   # mismo resize que la base (aspecto, multiplo de 8)
+
 OUT = "taco_out"
 
 
@@ -53,21 +55,26 @@ def main(a):
     pipe.set_ip_adapter_scale(a.ip_scale)
     pipe.enable_model_cpu_offload()
 
-    W, H = init.size; S = a.size
+    W, H = init.size
+    nw, nh = _fit_size(W, H, a.size)   # conserva el aspecto (comparable con AutoInpainting)
     g = torch.Generator("cuda").manual_seed(a.seed)
-    res = pipe(prompt=prompt, 
+    res = pipe(prompt=prompt,
                negative_prompt=a.neg,
-               image=init.resize((S, S)),
-               mask_image=mask.resize((S, S)),
-               control_image=ctrl.resize((S, S)), 
+               image=init.resize((nw, nh), Image.LANCZOS),
+               mask_image=mask.resize((nw, nh), Image.NEAREST),
+               control_image=ctrl.resize((nw, nh), Image.LANCZOS),
                ip_adapter_image=cond,
-               controlnet_conditioning_scale=a.cnet, 
+               controlnet_conditioning_scale=a.cnet,
                control_guidance_end=a.cnet_end,
-               strength=a.strength, 
+               strength=a.strength,
                guidance_scale=a.guidance,
-               num_inference_steps=a.steps, 
+               num_inference_steps=a.steps,
                generator=g).images[0]
-    res = res.resize((W, H))
+    res = res.resize((W, H), Image.LANCZOS)
+    # compositar con la mascara: fuera del objeto queda la ego original pixel-perfecta
+    # (el roundtrip VAE+resize no debe contaminar la zona no enmascarada)
+    ego = L(os.path.join(d, f"ego_{a.frame}.png"))
+    res = Image.composite(res, ego, mask)
     tag = "prior" if a.prior else ("void" if a.void else "ego")
     outdir = a.outdir or d
     os.makedirs(outdir, exist_ok=True)
@@ -84,7 +91,7 @@ if __name__ == "__main__":
     ap.add_argument("--obj", required=True)
     ap.add_argument("--cam", default="21218078")
     ap.add_argument("--depth-source", default="mesh", dest="depth_source",
-                    help="que control depth usar: mesh|da3 (de make_depth_control.py)")
+                    help="que control depth usar: mesh|da3|meshfull (de make_depth_control.py)")
     ap.add_argument("--setup", default="meshdepth")
     ap.add_argument("--prior", action="store_true"); 
     ap.add_argument("--void", action="store_true")

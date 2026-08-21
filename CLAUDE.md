@@ -27,6 +27,7 @@ Taco/
     batch_mesh_taco.py           #   IoU exo de la máscara malla en varios frames
     sanity_sam_ego.py            #   máscara ego vs SAM3 (no hay GT ego)
   visualization/                 # comparación y visualización
+    viz_utils.py                 #   helpers compartidos de montajes (load, bbox, celdas etiquetadas)
     compare_taco.py              #   FASE D: barrido inpainting prior/void × setups
     prior_object_taco.py         #   extrae el prior del objeto aislado (prior ∩ máscara)
     prior_provenance_taco.py     #   montaje EXO→COND→void→mask→PRIOR (procedencia del prior)
@@ -269,16 +270,26 @@ Evita que el reverso del objeto (visible en exo, oculto en ego) "atraviese" la c
 
 Condicionar el inpainting con la profundidad vía **ControlNet-depth** además del IP-Adapter, en un solo
 pipeline (`StableDiffusionXLControlNetInpaintPipeline` + `controlnet-depth-sdxl-1.0` + IP-Adapter Plus).
-- `make_depth_control.py --source mesh|da3` → mapa de depth ego de control (malla GT raycast, o DA3 full-frame).
-- `test_cnet_depth.py` → inpaint con `control_image` (depth) + prior/void; salida `result_cnetdepth_..._ctrl{mesh,da3}_...`.
+- `make_depth_control.py --source mesh|da3|meshfull` → mapa de depth ego de control: malla GT raycast
+  (objeto sobre negro), DA3 full-frame, o **meshfull** = escena DA3 con el objeto sustituido por la GT
+  de la malla (escala DA3 anclada a la malla en el objeto; mismo formato full-frame que da3 → única
+  comparación que aísla de verdad la fuente de depth del objeto).
+- `test_cnet_depth.py` → inpaint con `control_image` (depth) + prior/void; resize conservando aspecto
+  (`_fit_size` de AutoInpainting, como la base) y resultado **compositado con la máscara** sobre la ego
+  (fuera del objeto queda la ego original). Salida `result_cnetdepth_..._ctrl{mesh,da3,meshfull}_...`.
 - `eval_cnet.py` → métricas en la región del objeto (LPIPS/SSIM/PSNR/CLIP) vs la ego original.
+  Composita cada variante sobre la ego con la máscara antes de medir (las diferencias vienen solo de la
+  región inpaintada) y reporta **medias pareadas por strength** (± std; un ejemplo solo cuenta si
+  existen todas las `VARIANTS`).
 - `montage_cnet.py` → montaje 4-paneles base | cnet-mesh | cnet-da3 | ego.
+- Los helpers de montaje (load/bbox/celdas) están en `visualization/viz_utils.py`.
 
-**Hallazgos (n=8, objetos simples cenitales):** ControlNet-depth **≫ base** en todas las métricas
-(LPIPS 0.396→~0.31). Entre fuentes de control, **da3 ≥ mesh** de forma consistente — sospecha de
-**formato**: el ControlNet se entrenó con depth densa full-frame (da3), y la mesh GT es objeto-aislado
-(fondo negro) → fuera de distribución. Pendiente: dar formato full-frame a la mesh y probar casos
-complejos/ocluidos donde la GT deba ganar.
+**Hallazgos (n=8, objetos simples cenitales, ANTES de los arreglos de comparabilidad):**
+ControlNet-depth **≫ base** en todas las métricas (LPIPS 0.396→~0.31). Entre fuentes de control,
+**da3 ≥ mesh** — pero esa comparación estaba confundida por el **formato** (mesh = objeto-sobre-negro,
+fuera de distribución del ControlNet) y por post-procesados distintos (aspecto/compositado). Pendiente:
+regenerar con `--source meshfull` + los arreglos y re-evaluar si la GT gana; probar casos
+complejos/ocluidos.
 
 ---
 

@@ -21,6 +21,7 @@ import cv2
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from visualization.viz_utils import bbox_of, crop_resize, labeled, vlabel, pad_h, pad_w
 
 OUT = "taco_out"
 CELL_H = 240
@@ -35,43 +36,6 @@ def cmap_shared(depth, vmin, vmax):
         cm = cv2.applyColorMap((norm * 255).astype(np.uint8), cv2.COLORMAP_TURBO)
         vis[m] = cv2.cvtColor(cm, cv2.COLOR_BGR2RGB)[m]
     return vis
-
-
-def bbox_of(mask, pad=PAD):
-    ys, xs = np.where(mask)
-    if not len(ys):
-        return None
-    H, W = mask.shape
-    return (max(ys.min() - pad, 0), min(ys.max() + pad, H),
-            max(xs.min() - pad, 0), min(xs.max() + pad, W))
-
-
-def crop_resize(img, bb):
-    y0, y1, x0, x1 = bb
-    c = img[y0:y1, x0:x1]
-    w = max(int(c.shape[1] * CELL_H / max(c.shape[0], 1)), 1)
-    return cv2.resize(c, (w, CELL_H))
-
-
-def hbar(text, w, h=26, color=(255, 255, 255)):
-    bar = np.zeros((h, w, 3), np.uint8)
-    cv2.putText(bar, text, (6, h - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1, cv2.LINE_AA)
-    return bar
-
-
-def labeled(cell, text, color=(255, 255, 255)):
-    return np.vstack([hbar(text, cell.shape[1], color=color), cell])
-
-
-def _pad_h(cells):
-    h = max(c.shape[0] for c in cells)
-    return [np.pad(c, ((0, h - c.shape[0]), (0, 0), (0, 0))) for c in cells]
-
-
-def _vlabel(text, h, w=30):
-    bar = np.zeros((h, w, 3), np.uint8)
-    cv2.putText(bar, text, (3, h // 2), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1, cv2.LINE_AA)
-    return bar
 
 
 def main(a):
@@ -108,19 +72,18 @@ def main(a):
         cm = cv2.applyColorMap((diff_norm * 255).astype(np.uint8), cv2.COLORMAP_INFERNO)
         diff_vis[both] = cv2.cvtColor(cm, cv2.COLOR_BGR2RGB)[both]
 
-        bb = bbox_of(da3 > 0)
+        bb = bbox_of(da3 > 0, pad=PAD)
         cells = [exo, cmap_shared(da3, vmin, vmax), cmap_shared(mesh, vmin, vmax), diff_vis]
-        row = [labeled(crop_resize(c, bb), cols[i], color=(0, 255, 255) if i == 0 else (255, 255, 255))
+        row = [labeled(crop_resize(c, bb, CELL_H), cols[i], color=(0, 255, 255) if i == 0 else (255, 255, 255))
                for i, c in enumerate(cells)]
-        row[0] = np.hstack([_vlabel(f"f{f}", row[0].shape[0]), row[0]])
-        rows.append(np.hstack(_pad_h(row)))
+        row[0] = np.hstack([vlabel(f"f{f}", row[0].shape[0]), row[0]])
+        rows.append(np.hstack(pad_h(row)))
         print(f"frame {f}: diff profundidad media={mean_mm:.1f}mm mediana={med_mm:.1f}mm "
               f"(rango comun {vmin:.3f}-{vmax:.3f} m)")
 
     if not rows:
         raise SystemExit("nada que montar")
-    Wmax = max(r.shape[1] for r in rows)
-    rows = [np.pad(r, ((0, 0), (0, Wmax - r.shape[1]), (0, 0))) for r in rows]
+    rows = pad_w(rows)
     out_dir = os.path.join(OUT, "_depth_compare")
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, f"{a.seq}_{a.obj}_DEPTHMAPS.png")
