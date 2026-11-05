@@ -1,0 +1,286 @@
+NOTAS PARA LA REUNION - 22/09/2026
+Cifras: camara 22139908, dia 20231020, 176 secuencias x 4 frames = 704 ejemplos pareados.
+
+=====================================================================
+0. EN UNA FRASE
+=====================================================================
+El prior 3D construido solo con las entradas de la tarea es la aportacion
+y aguanta todos los contrastes. El condicionamiento por profundidad con un
+mapa legal NO aporta: lo que se le atribuia era un cambio de configuracion
+del generador. El numero de vistas y el strength ya estan decididos con
+datos de los 704: UNA vista y strength 0.9. El metodo queda en DOS imagenes.
+La cota superior ya esta medida sobre ese mismo prior congelado: si la
+profundidad fuese exacta, aportaria casi tanto como el prior entero.
+
+
+=====================================================================
+1. EL METODO, TAL COMO QUEDA
+=====================================================================
+  DA3 sobre [exo, ego sin el objeto]  -> profundidad, pose e intrinsecas ESTIMADAS
+  -> nube levantada de la exo principal
+  -> prior RGB en la vista egocentrica
+  -> SDXL inpainting + IP-Adapter (recorte de referencia exo)
+
+Sin malla, sin calibracion de TACO, sin poses del objeto, SIN ControlNet.
+La silueta ego y el recorte de referencia salen de la construccion del
+dataset, igual que en el benchmark de Ego-Exo4D.
+
+
+=====================================================================
+2. LO SOLIDO: EL PRIOR
+=====================================================================
+LPIPS (menor es mejor), n=704:
+
+                                   s0.6     s0.9
+  sin prior (lienzo negro)         0.416    0.363
+  con el prior del metodo          0.273    0.271
+  mejora                           0.143    0.092
+
+- p < 1e-12 en las CINCO metricas y en los dos strengths.
+- Gana en el 92-100 % de los ejemplos; d_z entre 1.0 y 3.7.
+- El analisis conservador (por secuencia, n=176) no cambia ningun signo
+  y sube los tamanos de efecto.
+- Con el prior de malla la mejora era 0.144 -> la cadena legal conserva
+  practicamente toda la aportacion. Quitar malla, calibracion y poses
+  del objeto sale casi gratis.
+
+Ademas el prior estabiliza: la desviacion del LPIPS baja de 0.133 (sin
+prior) a 0.086 (con prior).
+
+
+=====================================================================
+3. EL CONTROLNET SALE DEL METODO
+=====================================================================
+Comparacion limpia: misma configuracion de generador, lo UNICO que cambia
+es el ControlNet (peso 0.2 frente a peso 0).
+
+  s0.6: el ControlNet EMPEORA
+        PSNR -0.12 dB, SSIM -0.002, LPIPS -0.0028, DISTS -0.0015
+        significativo tambien por secuencia (p Holm <= 5e-5)
+        el peso 0 gana en el 62-72 % de las secuencias
+        CLIP: empate
+
+  s0.9: EMPATE en las cinco metricas
+        p Holm >= 0.2 (ejemplo) y >= 0.05 (secuencia)
+        LPIPS 0.269 vs 0.271, gana el peso 0 en el 51 % de los ejemplos
+
+Criterio fijado ANTES de ver los datos (14/09): si no se separa del peso 0,
+sale del metodo. => SALE. Se reporta como resultado negativo.
+
+Antes se probo, y tambien fallo:
+  - barrido de pesos 0.1 / 0.2 / 0.4 / 0.7: a mas peso, peor;
+  - dos mapas distintos (compuesto y una segunda pasada sobre el prior):
+    empatan entre si;
+  - normalizacion robusta del rango dinamico: descartada por medida.
+
+
+=====================================================================
+4. DE DONDE VENIA LA SUPUESTA APORTACION DE LA PROFUNDIDAD
+=====================================================================
+Del cambio de generador, no del ControlNet.
+
+Las variantes con ControlNet usaban otra configuracion que la referencia
+antigua: scheduler Euler en vez de DDIM, prompt con el nombre del objeto,
+otro negativo, sin guidance_rescale y sin mascaras de atencion del
+IP-Adapter.
+
+Al aislarlo (peso 0 frente a la referencia antigua, sin ControlNet en
+ninguno de los dos):
+  LPIPS  +0.008 / +0.004   (s0.6 / s0.9)
+  DISTS  +0.007 / +0.005
+  CLIP   +0.022 / +0.021
+Es exactamente el mismo patron y el mismo tamaño que se atribuia a la
+profundidad. Cual de los cinco cambios lo causa: sin medir (no hace falta
+para el metodo, que se describe con esa configuracion tal cual).
+
+
+=====================================================================
+5. LA COTA SUPERIOR: SI LA PROFUNDIDAD FUESE EXACTA
+=====================================================================
+Medido el 19/09 sobre el prior CONGELADO (una vista), con el generador del
+metodo y strength 0.9, sobre los mismos 704 ejemplos. Antes solo existia
+sobre el prior de malla y contra el generador antiguo: ahora la unica
+diferencia con el metodo es el mapa de control.
+
+El mapa "oracle" es el mismo estimador de profundidad viendo el frame
+egocentrico REAL. No es ground truth: es informacion que la tarea no da.
+
+  peso del oracle   PSNR    SSIM    LPIPS   DISTS   CLIP
+  sin condicionar  18.25   0.765   0.267   0.177   0.914
+       0.2         18.90   0.776   0.250   0.171   0.917
+       0.4         19.53   0.786   0.237   0.166   0.920
+       0.7         20.02   0.794   0.228   0.163   0.921
+
+Contrastes pareados contra el generador sin condicionar (n=704 ejemplos y
+n=176 secuencias):
+
+  peso   mejora LPIPS   d_z    gana     mejora PSNR
+   0.2      0.017       0.82   84.5 %    +0.65 dB
+   0.4      0.030       1.02   90.5 %    +1.28 dB
+   0.7      0.040       1.17   93.3 %    +1.77 dB
+
+- Gana las CINCO metricas con los TRES pesos y en los DOS niveles de
+  agregacion, sin una sola excepcion y con todos los p por debajo de 1e-10
+  tambien por secuencia. Es la unica variante de todo el trabajo en la que
+  las cinco metricas coinciden.
+- La curva del peso es CRECIENTE y cada escalon es significativo por
+  separado (0.4 gana a 0.2, y 0.7 gana a 0.4, con el 75-77 % de victorias).
+  Es la imagen invertida del mapa legal, cuya curva bajaba: a mas peso,
+  peor. => Un mapa de profundidad aguanta y aprovecha tanto peso como
+  exacto sea; el que se puede estimar desde las entradas de la tarea no
+  aguanta ninguno.
+- Tamano del efecto: d_z 1.17 en LPIPS, del mismo orden que la ablacion del
+  prior (1.15-1.74). La profundidad exacta valdria casi tanto como el prior
+  entero; la estimable, cero. En absoluto, 0.040 frente a los 0.14 del
+  prior, o sea un 28 %.
+- CLIP es la unica pequena (+0.007): el generador ya esta saturado ahi. La
+  ganancia del oracle es de ESTRUCTURA, no de semantica.
+
+Por que el oracle si y los mapas legales no. Dos piezas medidas:
+
+  a) Un mapa con la geometria EXACTA del objeto (malla) NO aporta nada.
+     => lo que falta no es precision geometrica.
+  b) Parte de lo que tiene el oracle es que VE LA MANO que tapa el objeto.
+     Ganancia sobre el mapa de geometria exacta, en LPIPS:
+       s0.6:  visibles +0.033   ocluidos +0.046   (p 2e-8)
+       s0.9:  visibles +0.054   ocluidos +0.096   (p 1e-29)
+       Spearman visibilidad x ganancia, por secuencia: -0.34 / -0.38
+     Pero no lo explica todo: con visibilidad >= 0.85 el oracle sigue
+     ganando 0.019 / 0.030. La parte atribuible a la oclusion es del orden
+     del 10-20 % (cuenta aproximada).
+
+=> Lo que le falta al mapa legal no es exactitud geometrica sino
+   informacion procedente de la imagen objetivo, y parte de ella es
+   sencillamente el oclusor, invisible para cualquier mapa construido
+   desde la ego sin el objeto.
+
+Control: la aportacion del prior NO depende de la oclusion (Spearman ~ 0).
+
+PENDIENTE menor: el peso 0.7 es el mayor probado y sigue siendo el mejor,
+asi que el optimo no esta acotado por arriba. Falta el peso 1.0 (~1 h de
+GPU) para cerrar la curva; va detras del dia de test.
+
+
+=====================================================================
+6. NUMERO DE VISTAS: 3 ES LA PEOR; 1 Y 6 EMPATAN
+=====================================================================
+Medido el 17/09 con el generador del metodo, strength 0.9, sobre los mismos
+704 ejemplos y con la mascara de evaluacion identica en los tres setups
+(comprobado: 0 distintas de 704).
+
+  vistas    PSNR    SSIM    LPIPS   DISTS   CLIP
+     1     18.25   0.765   0.267   0.1767  0.914
+     3     18.05   0.763   0.271   0.1783  0.913
+     6     18.32   0.766   0.265   0.1761  0.913
+
+Contrastes pareados (Wilcoxon, por ejemplo y por secuencia):
+- 6 frente a 3: gana en PSNR, SSIM, LPIPS y DISTS, p <= 3e-06 en los dos
+  niveles. CLIP empata.
+- 1 frente a 3: gana en PSNR, SSIM y LPIPS, p ~ 1e-03 en los dos niveles.
+- 6 frente a 1: EMPATE. Por secuencia solo aguanta SSIM (p 0.024); LPIPS
+  queda en el filo (0.050) y PSNR y DISTS no separan. Victorias 53-55 %.
+
+Por que tiene sentido, mirando la geometria ya medida:
+- 1 vista es la que mejor COLOCA el prior (IoU de la huella 0.723 frente a
+  0.609 con 3 vistas);
+- 6 vistas es la que mejor POSE y FORMA tiene a la vez (error de direccion
+  2.0 grados y escala 1.06, frente a 5.4 grados y 1.16 con 3 vistas);
+- el punto intermedio no es bueno en ninguna de las dos cosas.
+
+Tamano del efecto: pequeno. Diferencias de 0.002 a 0.005 de LPIPS frente a
+los 0.14 que aporta el prior. Es una decision de segundo orden.
+
+=> PROPUESTA: UNA VISTA. Empata con seis en el analisis conservador y deja
+   el metodo en DOS imagenes (una alocentrica + la ego sin el objeto), sin
+   camaras auxiliares. Ventaja practica grande: los dias de test dejan de
+   necesitar tres camaras extraidas por dia, que era la parte cara.
+
+*****************
+Queda como ablacion, no como parte del metodo: levantar la nube de todas las
+vistas es claramente peor que levantarla de una sola (IoU 0.337 frente a
+0.609, gana el 95-97 %).
+*****************
+
+
+=====================================================================
+7. STRENGTH: CONFIRMADO 0.9
+=====================================================================
+Contraste pareado con el generador del metodo, n=704:
+  PSNR  +0.66 dB  (p 6e-20, gana el 65 %)
+  LPIPS +0.0023   (p 3e-03 por ejemplo y por secuencia)
+  SSIM  marginal; DISTS y CLIP empatan
+
+Importa porque la eleccion anterior se habia hecho con el generador antiguo
+y solo con medias. Ahora esta medida con el del metodo y en pareado.
+
+=====================================================================
+10. métricas obtenidas -- Hacer
+=====================================================================
+método					conjunto	SSIM ↑	PSNR ↑	DISTS ↓	LPIPS ↓	CLIP ↑
+pix2pix-pix				Ego-Exo4D	0.42	16.4	0.36	0.50	79.8
+DiT-pix					Ego-Exo4D	0.59	16.1	0.31	0.46	81.9
+sin prior (lienzo vacío)		TACO		0.618	13.50	0.238	0.363	87.5
+método (prior 3D estimado - CN 0)	TACO		0.765	18.25	0.177	0.267	91.4
+método (prior 3D estimado - CN 0.2)	
+método (prior 3D estimado - CN 0.7)	
+cota superior (Oracle CN 0.7)		TACO		0.794	20.02	0.163	0.228	92.1
+
+
+
+1. El prior sí mejora, y ordena igual que el resultado
+
+vistas	PSNR↑	SSIM↑	LPIPS↓	DISTS↓	CLIP↑
+1	16.62	0.736	0.284	0.186	0.887
+3	16.11	0.729	0.296	0.194	0.886
+6	17.04	0.742	0.266	0.187	0.880
+
+LPIPS
+vistas	prior	resultado
+3	0.296	0.271
+1	0.284	0.267
+6	0.266	0.265
+
+
+=====================================================================
+9. PROXIMAS DECISIONES
+=====================================================================
+1. Confirmar que el ControlNet sale del metodo y se reporta como resultado
+   negativo, con el oracle como cota superior.
+2. Confirmar UNA vista (empata con seis y simplifica el metodo y los dias
+   de test).
+3. Con eso, CONGELAR la configuracion (una vista, strength 0.9, generador
+   sin ControlNet) y pasar a los dias de test, que son las cifras limpias
+   de la memoria.
+
+
+=====================================================================
+10. PLAN HASTA LA MEMORIA
+=====================================================================
+Memoria:
+   - reescribir la contribucion de la profundidad en el resumen y los
+       capitulos 1 a 4;
+   - el mapa de control pasa del metodo a las ablaciones (afecta a la
+       figura del pipeline y a su seccion);
+   - la multivista sale del metodo y pasa a ablacion (afecta al objetivo
+       2 y a la contribucion 1 del capitulo 1);
+   - despues, capitulos 5 y 6 sobre el esqueleto ya montado.
+
+
+=====================================================================
+11. CAUTELAS QUE HAY QUE DECLARAR
+=====================================================================
+- El metodo esta medido en UNA camara y UN dia. Las replicas en 6 camaras y
+  3 dias son de la version con geometria del dataset, o sea ablaciones.
+- Los 704 son el conjunto de VALIDACION: ahi se eligen mapa, peso, strength
+  y numero de vistas. Las cifras limpias saldran de los dias de test.
+- Las metricas de pixel (PSNR, SSIM) y las perceptuales (LPIPS, DISTS, CLIP)
+  discrepan de forma sistematica. Ya ha aparecido seis veces, incluida la
+  tabla del benchmark de referencia. Se reportan las cinco.
+- La mascara de evaluacion es la silueta completa del objeto e incluye la
+  mano cuando hay oclusion. Eso infla la cota superior del oracle, que es
+  el unico que ve la mano.
+- La prueba de oclusion esta medida sobre el prior de malla y a peso 0.7;
+  la cota superior en si ya no.
+
+
+

@@ -1,0 +1,112 @@
+ Resultados desde el 30/09: días de test, ControlNet en el método, semántica y cota superior
+==========================================================================================
+
+Protocolo común a todas las tablas: s = 0.9, región crop + margen de 20 px redimensionada a 256x256
+(protocolo Ego-Exo4D), pares emparejados (mismos ejemplos en todas las filas de una tabla).
+
+MÉTODO CONGELADO (03/10): DA3 sobre [exo x6, ego sin objeto] -> prior levantado de la exo principal
+(22139908) -> SDXL inpainting + IP-Adapter (recorte exo), prompt GENÉRICO,
++ ControlNet-depth a peso 0.2 con el mapa = DA3 sobre la imagen del prior   <-- NUEVO desde el 30/09
+Validación = 20231020 (704 ejemplos, 176 seqs). Test = 20230927, 20231005, 20231027, 20231031.
+
+
+1. EL CONTROLNET A 0.2 ENTRA EN EL MÉTODO (validación 20231020, n = 704)
+-------------------------------------------------------------------------
+Hasta ahora la decisión "sin ControlNet" se había tomado con la configuración vieja (3 vistas, prompt
+con el objeto).
+
+  variante                  PSNR↑    SSIM↑    LPIPS↓   DISTS↓   CLIP↑
+  CN 0 (sin profundidad)    18.32    0.770    0.272    0.179    0.907
+  CN 0.2 (MÉTODO)           18.38    0.773    0.270    0.178    0.910
+
+  - Se cumple el criterio: mejora (poco) las cinco métricas -> el ControlNet a 0.2 queda en el método.
+  - Con la configuración vieja empataba (s0.9) o empeoraba (s0.6): la decisión depende de la
+    configuración, y así se declara.
+
+2. DÍAS DE TEST COMPLETOS (los cuatro)
+--------------------------------------
+Secuencias que pasan el diagnóstico: 34/48 (20230927), 86/87 (20231005), 132/153 (20231027),
+170/182 (20231031). 1656 ejemplos en total.
+
+2a. Tabla por día (PSNR / SSIM / LPIPS / DISTS / CLIP):
+
+  fila            20230927 (n=136)              20231005 (n=320)
+  sin prior       15.73 0.717 0.314 0.218 0.893  14.73 0.735 0.336 0.229 0.881
+  CN 0            17.26 0.775 0.289 0.197 0.899  16.97 0.808 0.298 0.199 0.893
+  MÉTODO CN 0.2   17.06 0.775 0.287 0.199 0.898  17.08 0.813 0.294 0.199 0.892
+  CN 0.7          16.64 0.769 0.300 0.203 0.899  16.94 0.810 0.303 0.202 0.889
+  oracle CN 0.7   18.34 0.796 0.258 0.188 0.906  18.14 0.830 0.266 0.188 0.898
+
+  fila            20231027 (n=525)              20231031 (n=675)
+  sin prior       13.09 0.648 0.425 0.256 0.860  13.20 0.685 0.394 0.244 0.858
+  CN 0            17.77 0.776 0.347 0.206 0.884  16.77 0.775 0.325 0.199 0.884
+  MÉTODO CN 0.2   17.91 0.781 0.342 0.206 0.885  16.86 0.779 0.320 0.198 0.884
+  CN 0.7          17.86 0.783 0.346 0.208 0.882  16.70 0.778 0.328 0.202 0.878
+  oracle CN 0.7   19.10 0.804 0.305 0.196 0.889  18.07 0.802 0.281 0.187 0.892
+
+2b. Tabla para la memoria: media POR DÍAS (cada día = una sesión de grabación)
+
+  fila                                       SSIM↑   PSNR↑   DISTS↓  LPIPS↓  CLIP×100↑
+  pix2pix-pix (Ego-Exo4D, otro dataset)      0.42    16.4    0.36    0.50    79.8
+  DiT-pix     (Ego-Exo4D, otro dataset)      0.59    16.1    0.31    0.46    81.9
+  sin prior (lienzo negro, mismo generador)  0.696   14.19   0.237   0.368   87.3
+  prior sin profundidad (CN 0)               0.784   17.19   0.201   0.315   89.0
+  MÉTODO (CN 0.2)                            0.787   17.23   0.201   0.311   89.0
+  demasiado peso (CN 0.7)                    0.785   17.03   0.204   0.319   88.7
+  oracle (DA3 sobre la ego real), CN 0.7     0.808   18.41   0.190   0.277   89.6
+
+TODO: 2c. tabla media POR EJEMPLO
+
+
+3. SEMÁNTICA: SIN IP-ADAPTER Y PROMPT EN INGLÉS (validación)
+-------------------------------------------------------------
+3a. Sin IP-Adapter (IP = 0), n = 704, 6 vistas, prompt genérico, sin ControlNet:
+
+  	variante                  	PSNR↑    SSIM↑    LPIPS↓   DISTS↓   CLIP↑
+  sin IP-Adapter            		17.80    0.745    0.283    0.197    0.864
+  con IP-Adapter (CN 0.2)   		18.38    0.773    0.270    0.178    0.910
+TODO: Oracle (CN 0.7)
+
+TODO: Buscar ejemplo de como "inventa" el objeto sin el ip adapter.
+
+3b. El prompt genérico está literalmente en castellano ("alta resolución, render 8k, obra maestra
+    fotográfica, hiperrealista"), y el codificador de texto de SDXL es CLIP en inglés.
+    Comprobación rápida (frame 45 de las 176 seqs, método completo):
+
+  prompt                    PSNR↑    SSIM↑    LPIPS↓   DISTS↓   CLIP↑
+  castellano (MÉTODO)       18.42    0.774    0.267    0.180    0.912
+  inglés                    18.31    0.769    0.263    0.178    0.912
+
+
+4. COTA SUPERIOR: CURVA DEL PESO DEL ORACLE (validación, n = 704)
+------------------------------------------------------------------
+(Lote del 21/09: prior de 1 vista y prompt con el objeto; se declara.)
+
+  peso del oracle    PSNR↑    SSIM↑    LPIPS↓   DISTS↓   CLIP↑
+  0 (sin control)    18.25    0.765    0.267    0.177    0.914
+  0.2                18.90    0.776    0.250    0.171    0.917
+  0.4                19.53    0.786    0.237    0.166    0.920
+  0.7                20.02    0.794    0.228    0.163    0.921
+  1.0                20.03    0.795    0.226    0.163    0.921     <-- NUEVO
+
+  - La curva se aplana entre 0.7 y 1.0: el óptimo está ahí. La cota se da a 0.7 (el peso de test).
+  - Es la imagen especular del mapa estimado, que empeora al subir el peso: un mapa de profundidad
+    aguanta tanto más peso cuanto más exacto es.
+
+5. CONJUNTOS Y DIAGNÓSTICO
+--------------------------
+  - Tripletes: validación 23; test 90 distintos, 74 de ellos no aparecen en validación.
+    97 tripletes en total de los 151 que hay en disco.
+  - Descartes por "calibración exo mala": en test, 79 de 107 marcas (74 %) son en realidad fallos del
+    juez SAM (se engancha a otro plato/sartén de la sala), no de la cámara. El filtro es conservador y
+    sesga contra "plate". Se declara en la memoria; no se aplica la guarda de IoU (no se relanza nada).
+
+
+8. PREGUNTAS PARA LA REUNIÓN
+----------------------------
+  - ¿Bien la tabla del 5.4 con media por días + tablas por día en el anexo?
+  - ¿Se presenta la profundidad estimada como parte del método aunque aporte poco (0.004 de LPIPS)?
+    La alternativa es dejarla solo como ablación.
+  - ¿La curva del oracle va con el lote de 1 vista y prompt con objeto (declarándolo), o se rehace con
+    la configuración final (~3 h de GPU)? Relanzar con la 
+  - ¿Basta una frase para el prompt en castellano, o se quiere la tabla?

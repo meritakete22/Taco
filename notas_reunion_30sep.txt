@@ -1,0 +1,119 @@
+Resultados: número de vistas, prompt y primer día de test
+==========================================================================
+
+Protocolo común a todas las tablas: s = 0.9, región crop + margen de 20 px redimensionada a 256x256
+(protocolo Ego-Exo4D), pares emparejados (mismos ejemplos en todas las filas de una tabla).
+
+MÉTODO ACTUAL: DA3 sobre [exo x6, ego sin objeto] -> prior levantado de la exo
+principal (22139908) -> SDXL inpainting + IP-Adapter (recorte exo), prompt GENÉRICO, sin ControlNet (0.0)
+Validación = 20231020 (704 ejemplos, 176 seqs). Test = 20230927, 20231005, 20231027, 20231031.
+
+
+1. NÚMERO DE VISTAS (validación 20231020, n = 704)
+--------------------------------------------------
+Prior = la imagen que recibe el generador, medida contra la ego real. Resultado = salida del generador
+(sin ControlNet, prompt con el nombre del objeto).
+Las máscaras de los tres setups son idénticas (0 distintas de 704): la región medida es la misma.
+
+  Vistas  Imagen      PSNR↑   SSIM↑   LPIPS↓  DISTS↓  CLIP↑
+  1       prior       16.62   0.736   0.284   0.186   0.887
+  3       prior       16.11   0.729   0.296   0.194   0.886
+  6       prior       17.04   0.742   0.266   0.187   0.880
+  1       resultado   18.25   0.765   0.267   0.177   0.914
+  3       resultado   18.05   0.763   0.271   0.178   0.913
+  6       resultado   18.32   0.766   0.265   0.176   0.913
+
+
+Coste de la geometría (DA3 + proyección, 704 ejemplos):
+
+  Vistas  Total (s)  Por ejemplo (s)  Sobre 1 vista
+  1        8 523        12.1              —
+  2        9 092        12.9            +7 %
+  3        9 744        13.8           +14 %
+  4       10 611        15.1           +25 %
+  5       10 829        15.4           +27 %
+  6       10 982        15.6           +29 %
+
+Conclusiones:
+  - Mismo orden en prior y resultado: 3 vistas la peor, 6 la mejor, 1 en medio.
+  - El generador ATENÚA la diferencia entre priors: 6 vs 1 pasa de 0.018 de LPIPS en el prior a
+    0.002 en el resultado (/10). El prior de 6 vistas es claramente mejor como imagen, pero casi
+    nada llega al resultado.
+  - El coste crece sublineal (6 vistas = +29 % de GPU). Lo caro de verdad es tener las 5 cámaras
+    extra extraídas por día (vídeo + máscaras)
+
+2. PROMPT CON EL NOMBRE DEL OBJETO vs PROMPT GENÉRICO
+-----------------------------------------------------
+2a. Día 20231005 (test), n = 320, prior de 1 VISTA (anterior al cambio a 6 vistas).
+
+  variante         prompt    SSIM↑   PSNR↑   DISTS↓  LPIPS↓  CLIP×100↑
+  sin prior        objeto    0.741   15.29   0.221   0.325   88.8
+                   genérico  0.735   14.73   0.229   0.336   88.1
+  método CN 0      objeto    0.806   17.15   0.196   0.292   90.1
+                   genérico  0.809   17.06   0.199   0.298   89.4
+  método CN 0.2    objeto    0.809   17.29   0.194   0.287   90.2
+                   genérico  0.813   17.21   0.198   0.294   89.5
+  método CN 0.7    objeto    0.806   17.08   0.197   0.295   89.8
+                   genérico  0.811   17.06   0.201   0.300   89.1
+  oracle CN 0.7    objeto    0.828   18.25   0.183   0.255   90.8
+                   genérico  0.831   18.20   0.188   0.265   90.0
+
+2b. Validación 20231020, n = 704, método actual (6 vistas, sin ControlNet).
+
+  prompt              PSNR↑   SSIM↑   LPIPS↓  DISTS↓  CLIP↑
+  objeto              18.32   0.766   0.265   0.176   0.913
+  genérico (MÉTODO)   18.32   0.770   0.272   0.179   0.907
+
+Conclusiones:
+  - El nombre del objeto mejora las métricas perceptuales (LPIPS, DISTS, CLIP) y empeora SSIM,
+    con el mismo patrón en validación y en test. Efecto pequeño: ~0.005-0.007 de LPIPS.
+  - Ninguna conclusión cambia con el prompt genérico (prior, ControlNet y oracle ordenan igual).
+  - Lectura para el método: el recorte exo en el IP-Adapter ya aporta casi toda la semántica; el
+    nombre en texto añade poco. 
+  - El nombre del objeto NO explica que el "sin prior" limpio salga mucho mejor que el del generador
+    viejo (0.336 con prompt genérico frente a 0.415): ~12 % es el texto, el resto otras diferencias
+    del generador viejo (scheduler DDIM, guidance_rescale, máscaras del IP-Adapter), sin aislar.
+
+
+3. PRIMER DÍA DE TEST CON EL MÉTODO ACTUAL: 20230927
+----------------------------------------------------
+n = 136 ejemplos (34 secuencias x 4 frames), 6 vistas, prompt genérico. 34 de 48 secuencias pasan
+el diagnóstico; los 14 descartes tienen todos "plate" de objetivo (sesgo a declarar).
+Coste: método 2 h 44; barrido de la tabla 1 h 23.
+
+  fila                                       SSIM↑   PSNR↑   DISTS↓  LPIPS↓  CLIP×100↑
+  pix2pix-pix (Ego-Exo4D, otro dataset)      0.42    16.4    0.36    0.50    79.8
+  DiT-pix     (Ego-Exo4D, otro dataset)      0.59    16.1    0.31    0.46    81.9
+  sin prior (lienzo negro, mismo generador)  0.717   15.73   0.218   0.314   89.3
+  MÉTODO, ControlNet 0                       0.775   17.26   0.197   0.289   89.9
+  método, ControlNet 0.2                     0.775   17.06   0.199   0.287   89.8
+  método, ControlNet 0.7                     0.769   16.64   0.203   0.300   89.9
+  oracle (DA3 sobre la ego real), CN 0.7     0.796   18.34   0.188   0.258   90.6
+
+  (Ego-Exo4D: contexto, no comparación directa. Otro dataset y otras entradas: ellos no usan la ego
+   sin el objeto ni estiman geometría.)
+
+Contrastes (ejemplo / secuencia):
+  - Prior (método vs sin prior): gana SSIM, LPIPS, DISTS en los dos niveles. CLIP no separa.
+  - ControlNet 0.2 vs 0: EMPATE en las cinco métricas 
+  - ControlNet 0.7 vs 0: PIERDE en LPIPS (−0.012), DISTS y PSNR
+
+Conclusiones:
+  - El prior 3D es la aportación que se sostiene en test.
+  - El ControlNet con un mapa de profundidad obtenible desde las entradas de la tarea no aporta a
+    peso bajo y perjudica a peso alto. El oracle sí aporta mucho: la profundidad ayuda solo si es
+    exacta (y viene de la imagen objetivo). El método se queda sin ControlNet.
+
+
+4. EN MARCHA Y PENDIENTE
+------------------------
+  - Lanzado (29/09): método + la misma tabla en 20231005, 20231027 y 20231031, en serie.
+    Estimado ~34 h (no medido). Al terminar: tabla por día y media de los cuatro días (en relativo).
+  - Ablación sin IP-Adapter (IP = 0): necesaria para defender que el recorte exo da la semántica.
+  - Oracle a peso 1.0: el 0.7 todavía no está acotado por arriba (en validación, 0.2 -> 0.4 -> 0.7
+    sigue mejorando).
+  - Guarda de IoU en la selección de secuencias (los descartes "plate" son en su mayoría artefacto
+    del juez SAM).
+  - Preguntas para la reunión:
+      * ¿Se reporta la comparación del prompt (objeto vs genérico) como tabla o solo como frase?
+      * ¿El número de vistas va en el capítulo 5 como ablación con la tabla prior/resultado + coste?
