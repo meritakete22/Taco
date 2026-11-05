@@ -18,7 +18,8 @@ from PIL import Image
 
 from visualization.viz_utils import load, bbox_of, crop_resize, labeled, placeholder, pad_h
 
-OUT = "taco_out"
+# raiz de salida; export TACO_OUT=... para aislar cada camara en su propio arbol
+OUT = os.environ.get("TACO_OUT", "taco_out")
 CELL_H = 320
 PAD = 50
 

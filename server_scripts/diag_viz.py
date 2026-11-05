@@ -16,7 +16,8 @@ from transformers import Sam3Model, Sam3Processor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import taco_io
 
-OUT = "taco_out"
+# raiz de salida; export TACO_OUT=... para aislar cada camara en su propio arbol
+OUT = os.environ.get("TACO_OUT", "taco_out")
 SAM3_DIR = os.environ.get("SAM3_DIR", "/mnt/HHD8TB/shared_HHD/datasets_luis/Sam3")
 CAM = os.environ.get("CAM", "21218078")
 

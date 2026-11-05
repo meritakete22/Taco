@@ -19,7 +19,8 @@ from diffusers import StableDiffusionXLControlNetInpaintPipeline, ControlNetMode
 
 from AutoInpainting_taco import _fit_size   # mismo resize que la base (aspecto, multiplo de 8)
 
-OUT = "taco_out"
+# raiz de salida; export TACO_OUT=... para aislar cada camara en su propio arbol
+OUT = os.environ.get("TACO_OUT", "taco_out")
 
 
 def L(p):
@@ -29,6 +30,17 @@ def L(p):
 def tgt(acc):
     return [p.strip() for p in acc.strip("()").split(",")][-1]
 
+
+
+def cnet_tag(src, cnet, cnet_end):
+    """Sufijo del nombre para el peso del ControlNet: vacio con los valores de siempre (0.7/0.7),
+    asi los resultados ya generados conservan su nombre."""
+    t = src
+    if abs(cnet - 0.7) > 1e-9:
+        t += f"c{cnet:g}"
+    if abs(cnet_end - 0.7) > 1e-9:
+        t += f"e{cnet_end:g}"
+    return t
 
 def main(a):
     d = os.path.join(OUT, a.acc, a.seq, str(a.frame))
@@ -78,7 +90,8 @@ def main(a):
     tag = "prior" if a.prior else ("void" if a.void else "ego")
     outdir = a.outdir or d
     os.makedirs(outdir, exist_ok=True)
-    name = f"result_cnetdepth_{a.seq}_f{a.frame}_{a.setup}_ctrl{a.depth_source}_{tag}_{a.guidance}_{a.strength}.png"
+    src_tag = cnet_tag(a.depth_source, a.cnet, a.cnet_end)
+    name = f"result_cnetdepth_{a.seq}_f{a.frame}_{a.setup}_ctrl{src_tag}_{tag}_{a.guidance}_{a.strength}.png"
     out = os.path.join(outdir, name)
     res.save(out); print("[OK]", out)
 

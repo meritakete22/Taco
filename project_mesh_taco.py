@@ -6,7 +6,7 @@ la geometria malla+pose+calib); en ego da la mascara densa del objeto, que TACO 
 
 In:  malla .obj (cm) + pose object->world + calibracion exo/ego (world->cam).
 Out: exo_..._mesh_iou.png (TP/FP/FN), exo_..._meshmask.png (objeto exo para denseDA3),
-     exo_..._cond.png (recorte RGB del objeto desde la mascara exo GT, para IP-Adapter),
+     exo_..._cond.png (recorte RGB del objeto a la bbox de la silueta, para IP-Adapter; --cond-from),
      ego_..._mask.png (mascara ego CANONICA) + ego_..._meshmask_overlay.png (viz).
 Conv: pose en m, malla en cm (V/100); extrinsecos world->cam; exo RAW sin undistort.
 Uso (da3): python project_mesh_taco.py --seq <S> --frame <F> --obj <O> --label 4 --cam 21218078
@@ -19,7 +19,8 @@ from PIL import Image
 
 import taco_io
 
-OUT = "taco_out"
+# raiz de salida; export TACO_OUT=... para aislar cada camara en su propio arbol
+OUT = os.environ.get("TACO_OUT", "taco_out")
 
 
 def load_obj_vertices_faces(path):
@@ -176,7 +177,7 @@ def draw_label(img, text):
     return img
 
 
-def main(acc, seq, cam, frame, label, obj, base=taco_io.BASE_DEFAULT):
+def main(acc, seq, cam, frame, label, obj, base=taco_io.BASE_DEFAULT, cond_from='mesh'):
     """Proyecta la malla del objeto a EXO (valida con IoU) y a EGO (mascara prior).
 
     Pasos:
@@ -244,8 +245,10 @@ def main(acc, seq, cam, frame, label, obj, base=taco_io.BASE_DEFAULT):
     Image.fromarray(viz_exo).save(
         os.path.join(out_dir, f"exo_{cam}_{frame}_{obj}_mesh_iou.png"))
 
-    # cond crop (referencia IP-Adapter): recorte RGB de la exo a la bbox de la MASCARA EXO GT
-    ys, xs = np.where(gt_exo > 127)
+    # cond crop (referencia IP-Adapter): recorte RGB de la exo a la bbox de la SILUETA de la malla
+    # (07/09/2026: antes a la de la anotacion 2D, que no es una de las cuatro entradas de la
+    # tarea; --cond-from label recupera lo anterior, que es lo que llevan los lotes del cap. 5)
+    ys, xs = np.where((pred_exo if cond_from == 'mesh' else gt_exo) > 127)
     if xs.size:
         Image.fromarray(exo_img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]).save(
             os.path.join(out_dir, f"exo_{cam}_{frame}_{obj}_cond.png"))
@@ -286,6 +289,8 @@ if __name__ == "__main__":
     ap.add_argument("--cam", default="21218078")
     ap.add_argument("--frame", type=int, default=10)
     ap.add_argument("--label", type=int, default=4)
+    ap.add_argument("--cond-from", choices=["mesh", "label"], default="mesh", dest="cond_from",
+                    help="bbox del recorte de referencia: silueta de la malla (def.) o anotacion 2D (lotes antiguos)")
     ap.add_argument("--obj", default="target_024")
     a = ap.parse_args()
-    main(a.acc, a.seq, a.cam, a.frame, a.label, a.obj)
+    main(a.acc, a.seq, a.cam, a.frame, a.label, a.obj, cond_from=a.cond_from)

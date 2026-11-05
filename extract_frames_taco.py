@@ -16,7 +16,8 @@ from PIL import Image
 
 import taco_io
 
-OUT = str(Path(__file__).parent / 'taco_out')
+# raiz de salida; export TACO_OUT=... para aislar cada camara en su propio arbol
+OUT = os.environ.get('TACO_OUT') or str(Path(__file__).parent / 'taco_out')
 
 
 def extract(acc, seq, cam, frame, out_root=OUT, base=taco_io.BASE_DEFAULT, save=True):

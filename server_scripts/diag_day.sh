@@ -11,8 +11,10 @@ cd "$(dirname "$0")"
 CAM="${CAM:-22070938}"
 DAY="${DAY:-20231020}"
 FRAMES="${FRAMES:-15 45 75 105}"
-TSV="taco_out/diag_align_cam${CAM}_${DAY}.tsv"
-mkdir -p taco_out
+# misma raiz que los scripts de python, que ya honran TACO_OUT
+OUT="${TACO_OUT:-taco_out}"
+TSV="$OUT/diag_align_cam${CAM}_${DAY}.tsv"
+mkdir -p "$OUT"
 printf "acc\tseq\tobj\tframe\trecall\tiou_exo\tego_px\n" > "$TSV"
 
 # todas las (acc, seq) del dia con poses de target
@@ -32,11 +34,11 @@ for sp in "${SEQS[@]}"; do
     iou=$(echo "$out"   | grep -oP 'IoU\(pred_malla, GT_exo\) = \K[0-9.]+')
     egopx=$(echo "$out" | grep -oP 'mascara ego px=\K[0-9]+')
     rec=$("$TACO_PY_DA3" - "$acc" "$seq" "$obj" "$F" "$CAM" << 'PYEOF'
-import sys
+import os, sys
 import numpy as np
 from PIL import Image
 acc, seq, obj, F, cam = sys.argv[1:6]
-d = f"taco_out/{acc}/{seq}/{F}"
+d = f"{os.environ.get('TACO_OUT', 'taco_out')}/{acc}/{seq}/{F}"
 try:
     gt = np.array(Image.open(f"{d}/exo_{cam}_{F}_{obj}_mask.png").convert("L")) > 127
     pm = np.array(Image.open(f"{d}/exo_{cam}_{F}_{obj}_meshmask.png").convert("L")) > 127

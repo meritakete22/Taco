@@ -6,7 +6,8 @@ internos del zip (cephfs_yili/...). En Allocentric_RGB_Videos y 2D_Segmentation 
 los ficheros de --cam. Salta lo que ya exista en --dest con el mismo tamano (resumible).
 
 Uso (servidor):
-  python extract_acc_taco.py --zips /mnt/HHD8TB/shared_HHD/datasets_luis/taco \
+  # los .zip estan archivados fuera del disco de trabajo: --zips apunta ahi, --dest al dataset
+  python extract_acc_taco.py --zips /mnt/shared_dir/scratch/tfm_luis \
       --dest /mnt/HHD8TB/shared_HHD/datasets_luis/taco \
       --pattern "20231005" --cam 22070938
   # varios patrones (OR):  --pattern "(pour" "(dust"

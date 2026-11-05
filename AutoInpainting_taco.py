@@ -11,6 +11,7 @@ Uso (tfm): python AutoInpainting_taco.py --seq <S> --frame <F> --obj <O> --setup
 """
 import argparse
 import logging
+import os
 from pathlib import Path
 
 import numpy as np
@@ -24,9 +25,10 @@ from transformers import CLIPVisionModelWithProjection
 logging.basicConfig(format="[%(asctime)s] %(levelname)s — %(message)s", level=logging.INFO)
 log = logging.getLogger(__name__)
 
-TACO_OUT = Path(__file__).parent / 'taco_out'
+# raiz de salida; export TACO_OUT=... para aislar cada camara en su propio arbol
+TACO_OUT = Path(os.environ.get('TACO_OUT') or (Path(__file__).parent / 'taco_out'))
 # el standalone escribe aparte de compare_taco (que usa results/) para no mezclar layouts
-RESULTS_DIR = Path(__file__).parent / 'taco_out' / 'results_single'
+RESULTS_DIR = TACO_OUT / 'results_single'
 
 
 def aplicar_mascara(imagen_rgb, mascara_l):

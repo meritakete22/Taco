@@ -23,7 +23,8 @@ from PIL import Image
 import taco_io
 from project_mesh_taco import load_obj_vertices_faces, obj_to_mesh_file
 
-OUT = "taco_out"
+# raiz de salida; export TACO_OUT=... para aislar cada camara en su propio arbol
+OUT = os.environ.get("TACO_OUT", "taco_out")
 
 
 def rasterize_mesh_depth(V_world, F, R, T, K, H, W):
